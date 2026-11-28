@@ -1754,6 +1754,70 @@
             <sha256 value="548209aeadfd7da21950ca69c2241e7f17156d010a1fcf7b4426242034b11d0d" origin="Google Maven published SHA-256"/>
          </artifact>
       </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-apk-installer" version="32.3.1">
+         <artifact name="android-test-plugin-host-apk-installer-32.3.1.jar">
+            <sha256 value="4bb496d441ac14a1039558f9e101fa6f9fe2582995c88a4212428144e9b01efb" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-apk-installer-32.3.1.module">
+            <sha256 value="f581f1535e163fd26824ae8c7cf545d0a295a9eb42b4c7da0260676ac8d4e2d8" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-apk-installer-proto" version="32.3.1">
+         <artifact name="android-test-plugin-host-apk-installer-proto-32.3.1.jar">
+            <sha256 value="16c8b04620c9ef89a59df30c8b92a020d21d7fad87af43921ed0e5684fffa0d3" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-apk-installer-proto-32.3.1.pom">
+            <sha256 value="495d7e605455bfb5ece1fd9aabb1467f71ed19bc74dd3d6e5ce2c089661beaab" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-coverage" version="32.3.1">
+         <artifact name="android-test-plugin-host-coverage-32.3.1.jar">
+            <sha256 value="7ca810d8805764ff80d21178314f4789a6e1a319fbb5850bd409e05a103071fb" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-coverage-32.3.1.module">
+            <sha256 value="8d2c88b61770508e8f91f39d6de1d917770edf0e8dce6b3840cf3ab976151833" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-coverage-proto" version="32.3.1">
+         <artifact name="android-test-plugin-host-coverage-proto-32.3.1.jar">
+            <sha256 value="1b273e16b8eb0f31804d1bfeedca0cb3e63f51bedc241a523004f41269dd38fa" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-coverage-proto-32.3.1.pom">
+            <sha256 value="8bcf9f399571ac989314cb243438c41235f9c223f02762894ed730a752465c4c" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-device-info" version="32.3.1">
+         <artifact name="android-test-plugin-host-device-info-32.3.1.jar">
+            <sha256 value="59f29e342d8246fb25a979b9dd20a7abc3ccf28b367ba2b5bbc2298d88137fcb" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-device-info-32.3.1.module">
+            <sha256 value="c2337f25f2c2a7e47c400c83d4733f3dc9ec2bc46b37b9f4e2bc5d6add6ea769" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-device-info-proto" version="32.3.1">
+         <artifact name="android-test-plugin-host-device-info-proto-32.3.1.jar">
+            <sha256 value="fa656dae94af18cfd321c63514cd2ab713ee5ec1db838938bc45a638a3e318b7" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-device-info-proto-32.3.1.pom">
+            <sha256 value="033398ef5bb6eb79d9609f09088bad63a6c115d0aeb44fe90af6cc02aa68d7bc" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-emulator-control" version="32.3.1">
+         <artifact name="android-test-plugin-host-emulator-control-32.3.1.jar">
+            <sha256 value="fac52d6112041f1a62bb7a0363934798fac6b91776b0479d9a0ba8a93d7d635f" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-emulator-control-32.3.1.module">
+            <sha256 value="b5f5394209f5c005485b2d6848ffb5a271002ea18d5c62d7f0d882cd4a2c68ad" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-host-emulator-control-proto" version="32.3.1">
+         <artifact name="android-test-plugin-host-emulator-control-proto-32.3.1.jar">
+            <sha256 value="9d42092ea872690f24dc9c4ce643841afa31f933c8910ae61be654abe61d0f05" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-host-emulator-control-proto-32.3.1.pom">
+            <sha256 value="d96f886e3a064013f585528d861e014987387cea613d514c9b30c7ee0e88af8f" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
       <component group="com.android.tools.utp" name="android-test-plugin-host-logcat" version="32.3.1">
          <artifact name="android-test-plugin-host-logcat-32.3.1.jar">
             <sha256 value="22f490f2d2758cc02f255fc9e785f58395921256e0853104cb9839ffec2c00b5" origin="Google Maven verified module descriptor"/>
@@ -1766,6 +1830,33 @@
          <artifact name="android-test-plugin-host-logcat-proto-32.3.1.jar">
             <sha256 value="f190631031abc8bf11e73929d69884a457179629835cc860145794f196d1b4bf" origin="Google Maven published SHA-256"/>
          </artifact>
+         <artifact name="android-test-plugin-host-logcat-proto-32.3.1.pom">
+            <sha256 value="237553cc2f69e539b9bbbc156992abdca6310c364e2f70e2a8cb8bbd7f32296a" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-result-listener-gradle" version="32.3.1">
+         <artifact name="android-test-plugin-result-listener-gradle-32.3.1.jar">
+            <sha256 value="93114fe5c508102aeae85254a9a12c83f2c4e6307243b2888708bd7309fec535" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-result-listener-gradle-32.3.1.module">
+            <sha256 value="af5b516122f7975567a69e2091d66f9a252edc1a39e84cd34ca75feefb06b4a8" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="android-test-plugin-result-listener-gradle-proto" version="32.3.1">
+         <artifact name="android-test-plugin-result-listener-gradle-proto-32.3.1.jar">
+            <sha256 value="ae763a044ac7fc488ce0d13cd4a49ccae5fc9112e70601a145c9a9e7156bf9b1" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-result-listener-gradle-proto-32.3.1.pom">
+            <sha256 value="46253f2026967f5ef177861048dc525105f62f9655ca05f80d33e73d433ab395" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="gradle-work-action" version="32.3.1">
+         <artifact name="gradle-work-action-32.3.1.jar">
+            <sha256 value="c89422f7d3462bd5525e6e79abb5a9808050e3a1352e0c6ef771b1b7a22fd307" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="gradle-work-action-32.3.1.module">
+            <sha256 value="3d58586564b4182fce9eba87b6a961c540fc82ea159612f9252ce844d0180e65" origin="Google Maven published SHA-256"/>
+         </artifact>
       </component>
       <component group="com.android.tools.utp" name="gradle-work-action-api" version="32.3.1">
          <artifact name="gradle-work-action-api-32.3.1.jar">
@@ -1773,6 +1864,14 @@
          </artifact>
          <artifact name="gradle-work-action-api-32.3.1.module">
             <sha256 value="433d7c046b3407910c2883e48ba49451e92897c2031dabd4df853ec5a95c1a80" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.android.tools.utp" name="utp-common" version="32.3.1">
+         <artifact name="utp-common-32.3.1.jar">
+            <sha256 value="314f2ef53814f3930787ea02afb4ceed95891ed6c9f4d4259d7c2a63a36dd75d" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="utp-common-32.3.1.module">
+            <sha256 value="2d3defd14992363d9ded44bc9e80c5d196045522b5b8162d8595bbd56c28fdfe" origin="Google Maven published SHA-256"/>
          </artifact>
       </component>
       <component group="com.google.android" name="annotations" version="4.1.1.4">
@@ -2234,6 +2333,54 @@
       <component group="com.google.protobuf" name="protobuf-parent" version="4.28.3">
          <artifact name="protobuf-parent-4.28.3.pom">
             <sha256 value="5364cdc058b2e5a212af6dfc1894299070dd434026a15827bbe313774489f403" origin="Maven Central published artifact"/>
+         </artifact>
+      </component>
+      <component group="com.google.testing.platform" name="android-device-provider-local" version="0.0.9-alpha04">
+         <artifact name="android-device-provider-local-0.0.9-alpha04.jar">
+            <sha256 value="07442dc00e29d3f1b888e8e1d02786184fc348dfbdf04040625e25a4af937d77" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-device-provider-local-0.0.9-alpha04.pom">
+            <sha256 value="00c8e427d5caa8efd8daca2647b2213cb402b9d39275a3a82d88977f270ff713" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.google.testing.platform" name="android-driver-instrumentation" version="0.0.9-alpha04">
+         <artifact name="android-driver-instrumentation-0.0.9-alpha04.jar">
+            <sha256 value="ce98aea320c84ac870c3c437c20154c9b438b65d4b188f3006cfbd99540b8b35" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-driver-instrumentation-0.0.9-alpha04.pom">
+            <sha256 value="0e3eefae7ec14a100fede68fb586b16b3990d53a68ace4ef3fefbca66c2bb835" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.google.testing.platform" name="android-test-plugin" version="0.0.9-alpha04">
+         <artifact name="android-test-plugin-0.0.9-alpha04.jar">
+            <sha256 value="ad63f94ffc0a497b41aeac656fc240d0143927033b8ff2da077b85bcbf7ef37f" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="android-test-plugin-0.0.9-alpha04.pom">
+            <sha256 value="28563d695baea3c45363c8792b9954f7e7c173cda489848fb52a919e90df9576" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.google.testing.platform" name="core" version="0.0.9-alpha04">
+         <artifact name="core-0.0.9-alpha04.jar">
+            <sha256 value="d8c6ceb0a5dec0593dbe56d94f0d0451fc14698a89d732c276908bb4748377fe" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="core-0.0.9-alpha04.pom">
+            <sha256 value="a7b6ed15167c7a3c26deca562f76ee99aedb2b8fd35ca6f32c5a9bfb843f69b1" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.google.testing.platform" name="core-proto" version="0.0.9-alpha04">
+         <artifact name="core-proto-0.0.9-alpha04.jar">
+            <sha256 value="f1abe1b26373cb8623c06a229f858b45af17c2ffb680b04fb0beefed6979c087" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="core-proto-0.0.9-alpha04.pom">
+            <sha256 value="6228d96b554334f904c456f19bd6088d4ec62380f41066dc3f56db039dbdc2f0" origin="Google Maven published SHA-256"/>
+         </artifact>
+      </component>
+      <component group="com.google.testing.platform" name="launcher" version="0.0.9-alpha04">
+         <artifact name="launcher-0.0.9-alpha04.jar">
+            <sha256 value="fb26d0f83c6d95cd7009b885bc443079060e99cc4d9bd5140429a217bf043c2e" origin="Google Maven published SHA-256"/>
+         </artifact>
+         <artifact name="launcher-0.0.9-alpha04.pom">
+            <sha256 value="5cbc029be3c3cb9cf757a5979f0d1845dd561826601e3f69f83bd8e0b139280c" origin="Google Maven published SHA-256"/>
          </artifact>
       </component>
       <component group="com.googlecode.juniversalchardet" name="juniversalchardet" version="1.0.3">
@@ -5384,6 +5531,9 @@
          </artifact>
       </component>
       <component group="org.junit" name="junit-bom" version="5.12.2">
+         <artifact name="junit-bom-5.12.2.module">
+            <sha256 value="de70ac5d91a52656d8890a6d23b9e04d99b99b1a0402530decad71bf31b2735e" origin="Maven Central published SHA-256"/>
+         </artifact>
          <artifact name="junit-bom-5.12.2.pom">
             <sha256 value="cef80fec86454f6806bfb0df24669b5c6f32e2cb728539ea859f47dfdc9bbc17" origin="Maven Central published SHA-256"/>
          </artifact>
@@ -5397,6 +5547,9 @@
          </artifact>
       </component>
       <component group="org.junit" name="junit-bom" version="5.14.3">
+         <artifact name="junit-bom-5.14.3.module">
+            <sha256 value="f25c40bfa52c8b7b425d576a88f310f6432616d62ba5893203fa27dfbc9f025e" origin="Maven Central published SHA-256"/>
+         </artifact>
          <artifact name="junit-bom-5.14.3.pom">
             <sha256 value="08a02856e487c9357f9b29e38745f8ae805848111e72d15aad0352338f1632e1" origin="Maven Central published SHA-256"/>
          </artifact>
