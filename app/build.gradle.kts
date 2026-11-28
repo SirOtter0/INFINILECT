@@ -132,6 +132,12 @@ kotlin {
     }
 }
 
+tasks.named<Test>("desktopTest") {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 sqldelight {
     databases {
         create("LocalCollectionsDatabase") {
