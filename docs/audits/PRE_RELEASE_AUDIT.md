@@ -90,6 +90,8 @@ AGP 9.3.1 resuelve Lint 32.3.1 en una configuración independiente del classpath
 
 `:androidApp:lintDebug` y `:androidApp:lintRelease` finalizaron localmente con `--dependency-verification strict`, cero errores y el aviso `GradleDependency` ya conocido por variante. La verificación remota de este cambio se registra en la [PR #41](https://github.com/SirOtter0/INFINILECT/pull/41/checks). La última ejecución anterior al ajuste de Lint pasó las cuatro suites y los controles de compilación con verificación estricta. [Ejecución de referencia](https://github.com/SirOtter0/INFINILECT/actions/runs/46370008760)
 
+La pasada local completa en modo estricto terminó en 15 min 57 s. Pasaron 3.484 pruebas de las cuatro suites, las compilaciones Android y Desktop, el manifiesto, los recursos, lint y el empaquetado Linux.
+
 Para reproducir el grafo, ejecutar desde la raíz con JDK 21 y el SDK configurado:
 
 ```bash
