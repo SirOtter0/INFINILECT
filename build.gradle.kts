@@ -37,3 +37,20 @@ allprojects {
     group = "org.infinilect"
     version = "0.0.1-SNAPSHOT"
 }
+
+subprojects {
+    val constraintHandler = dependencies.constraints
+    configurations.configureEach {
+        if (name == "androidLintTool") {
+            // AGP resolves lint in a separate configuration from the buildscript.
+            val safeLintVersions = listOf(
+                "com.google.guava:guava:33.7.2-jre",
+                "org.apache.commons:commons-lang3:3.18.0",
+                "org.bouncycastle:bcpkix-jdk18on:1.85",
+                "org.bouncycastle:bcprov-jdk18on:1.85",
+                "org.bouncycastle:bcutil-jdk18on:1.85",
+            )
+            safeLintVersions.forEach { dependencyConstraints.add(constraintHandler.create(it)) }
+        }
+    }
+}
