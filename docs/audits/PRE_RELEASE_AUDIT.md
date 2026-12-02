@@ -88,7 +88,18 @@ La cuarta ejecución superó los dos fallos anteriores y detectó otro fallo de 
 
 AGP 9.3.1 resuelve Lint 32.3.1 en una configuración independiente del classpath raíz. Se inventariaron los artefactos efectivos de `:androidApp`, `:app` y `:core` con Gradle estricto. Los tres grafos coincidieron, con 69 coordenadas Maven antes del cambio y 68 después. Se añadieron restricciones únicamente en `androidLintTool`, sin cambiar AGP, Lint, los classpaths de la aplicación ni el workflow. El conjunto de Bouncy Castle conserva una única versión para los tres módulos. Los artefactos resultantes ya tenían hashes verificados. [Inventario antes y después](android-lint-tool.tsv)
 
-`:androidApp:lintDebug` y `:androidApp:lintRelease` finalizaron localmente con `--dependency-verification strict`, cero errores y el aviso `GradleDependency` ya conocido por variante. La verificación remota de este cambio se registra en la [PR #41](https://github.com/SirOtter0/INFINILECT/pull/41/checks).
+`:androidApp:lintDebug` y `:androidApp:lintRelease` finalizaron localmente con `--dependency-verification strict`, cero errores y el aviso `GradleDependency` ya conocido por variante. La verificación remota de este cambio se registra en la [PR #41](https://github.com/SirOtter0/INFINILECT/pull/41/checks). La última ejecución anterior al ajuste de Lint pasó las cuatro suites y los controles de compilación con verificación estricta. [Ejecución de referencia](https://github.com/SirOtter0/INFINILECT/actions/runs/46370008760)
+
+Para reproducir el grafo, ejecutar desde la raíz con JDK 21 y el SDK configurado:
+
+```bash
+./gradlew --dependency-verification strict \
+  :androidApp:dependencies --configuration androidLintTool \
+  :app:dependencies --configuration androidLintTool \
+  :core:dependencies --configuration androidLintTool
+```
+
+Si AGP vuelve a cambiar, comprobar también la resolución de artefactos ejecutando `lintDebug` y `lintRelease` durante la revisión de las restricciones.
 
 | Dependencia | Antes | Resuelta | Avisos eliminados según OSV |
 | --- | --- | --- | --- |
