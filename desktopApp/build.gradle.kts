@@ -14,6 +14,8 @@ compose.desktop {
     application {
         mainClass = "org.infinilect.app.MainKt"
         nativeDistributions {
+            // Windows executable metadata requires numeric version components.
+            windows.packageVersion = project.version.toString().substringBefore('-')
             // The bundled runtime must support Ktor's Java engine and SQLite JDBC.
             modules("java.net.http", "java.sql", "java.xml", "java.desktop")
         }
