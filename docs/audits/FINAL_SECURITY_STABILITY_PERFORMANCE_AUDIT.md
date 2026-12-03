@@ -82,3 +82,17 @@ El último P95 empeoró. Se mantiene la optimización por la reducción verifica
 - **F-11 LOW, defecto de reproducibilidad.** En Windows con idioma español los fixtures Desktop buscaban etiquetas inglesas como *Navigate to Library*. Se fijó un idioma predeterminado para esa tarea de pruebas. Hay además casos que requieren privilegio para crear enlaces simbólicos en Windows.
 - No se midieron frames, recomposiciones, CPU de decodificación, batería ni retención durante sesiones prolongadas. La auditoría no cuantificó las cuatro rutas de lectura en dispositivo. La cobertura de fuentes externas es estática; se revisaron las restricciones de redirección y tiempo de espera en Wikisource y GitHubUpdates. La adquisición y traducción reales quedan pendientes.
 - La decisión de publicación requiere completar los controles físicos. El estado vigente de las pruebas remotas del árbol que contiene este informe se consulta en los [checks de la PR](https://github.com/SirOtter0/INFINILECT/pull/41/checks).
+
+### Validación en Windows del código corregido
+
+| Comprobación | Resultado observado |
+|---|---|
+| Core JVM / Core Android-host | 60 / 60 pruebas satisfactorias en las respectivas suites. |
+| App Desktop completa | 1.832 ejecutadas, 44 fallidas en la pasada anterior al ajuste del adaptador AndroidLikeFileSystem. Se observaron problemas con privilegios para crear enlaces simbólicos, rutas POSIX en Windows, tiempos de carga y localizadores EPUB. No se asigna una única causa a todos los fallos. |
+| Regresiones dirigidas Desktop | Tras delegar toFile() al path real del fixture, 35 casos pasaron, incluidos actualización firmada sintética, política de actualización, plazo de importación, SQL y restauración del progreso. Esta selección no sustituye la suite completa en Windows. |
+| App Android-host en Windows | XML de la suite: 1.541 pruebas, 23 fallos. Android-host corre sobre el sistema de archivos del host. No representa una instalación física. |
+| APK release | 16.942.222 bytes, sin firmar. CRC del ZIP correcto y zipalign -c -P 16 4 satisfactorio. SHA-256 01d58b4f960624aad32c539f32906c5d1f007aae2cf33eeb48759ae2366e4e5f. Manifiestos debug y release comprobados con las tareas de Gradle. |
+| APK debug y Linux | Cubiertos por el workflow remoto. La validación local priorizó release sin firma y Windows. No se reprodujo el empaquetado Linux localmente. |
+| Whitespace y dependencias | git diff --check sobre la base satisfactorio. Gradle se ejecutó en modo estricto. |
+
+**Decisión del candidato.** NO-GO para promover esta compilación multiplataforma. Quedan por resolver o acotar los fallos de Windows y realizar la actualización física y la lectura prolongada del checklist. Una ejecución correcta en Linux no cubre estas condiciones.
