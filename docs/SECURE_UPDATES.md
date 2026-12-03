@@ -179,7 +179,7 @@ Se conserva `ACCESS_NETWORK_STATE`: `AndroidUpdateInstaller.automaticAllowed()` 
 
 No cambian versiones, SDK, applicationId, configuración/certificados de firma, recursos de idioma, dependencias de ejecución, lectores, traducción ni el sistema de descargas de PR #36. El gate nuevo consulta metadatos del paquete una vez por propietario, no por fotograma ni por recomposición. No se inicia ningún servicio.
 
-Una futura distribución con instalación propia necesita una revisión explícita de variante/manifiesto/guard, claves y certificados públicos legítimos, firma y proceso de publicación. No se propone habilitarla mediante una propiedad `-P` ni por ser release. También debe validarse en Android su ruta hoy inalcanzable; la auditoría observa que `prepare` aún usa `Files.getFileStore` para el preflight de espacio, API incompatible con Android como se vio en PR #36. Este cambio de mínimo privilegio no activa esa ruta ni modifica esa operación: corregir/verificar ese requisito forma parte de la activación futura, no de habilitar permisos en builds que hoy no pueden instalar.
+Una futura distribución con instalación propia necesita una revisión explícita de variante, manifiesto, claves y certificados públicos, firma y proceso de publicación. La preparación consulta el espacio disponible del directorio privado mediante `File.getUsableSpace()`. La prueba de preparación usa un proveedor de archivos de prueba que reproduce la restricción de Android sobre `Files.getFileStore`. La validación del flujo completo en un dispositivo Android con la futura variante sigue pendiente.
 
 ### Revisión de la cadena de seguridad conservada
 
