@@ -7,6 +7,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.*
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.infinilect.app.acquisition.DirectResourceLoader
 import org.infinilect.app.epub.*
 import org.infinilect.app.page.developmentCbzBytes
@@ -167,6 +169,54 @@ class FileLocalPublicationSourceTest {
         val bytes=Owner(maxTotal=5);try { assertFailsWith<LocalImportException>{bytes.source.import(selection("sixxxx".encodeToByteArray()).first)};assertTrue(published(bytes).isEmpty()) }
         finally {bytes.close()}
     }
+
+    @Test fun unreadableMetadataChargesActualPayloadAndPreservesExistingData() = runBlocking<Unit> {
+        val owner = Owner(maxTotal = 9)
+        try {
+            val original = "first".encodeToByteArray()
+            val first = owner.source.import(selection(original).first)
+            val entry = published(owner).single()
+            val invalidRecord = byteArrayOf(1)
+            Files.write(entry.resolve("record"), invalidRecord)
+            assertNull(owner.source.getPublication(first.id))
+
+            val second = owner.source.import(selection("next".encodeToByteArray()).first)
+            assertEquals(listOf(second), owner.source.search("*", null).publications)
+            assertEquals(ImportFailure.LIMIT, assertFailsWith<LocalImportException> {
+                owner.source.import(selection("x".encodeToByteArray()).first)
+            }.failure)
+            assertEquals(ImportFailure.STORAGE, assertFailsWith<LocalImportException> {
+                owner.source.import(selection(original).first)
+            }.failure)
+            assertContentEquals(original, Files.readAllBytes(entry.resolve("payload")))
+            assertContentEquals(invalidRecord, Files.readAllBytes(entry.resolve("record")))
+            assertTrue(partials(owner).isEmpty())
+        } finally { owner.close() }
+    }
+
+    @Test fun importDeadlineReportsFailureAndCallerDeadlineStillCancels() = runTest {
+        val owner = Owner()
+        val source = FileLocalPublicationSource(owner.base.resolve("files/$IMPORT_DIRECTORY_NAME"),
+            owner.text, owner.epub, owner.pages, io = StandardTestDispatcher(testScheduler))
+        var closed = 0
+        val selection = LocalFileSelection("slow.txt") {
+            object : ResourceContent {
+                override val sizeBytes = 4L
+                override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int = awaitCancellation()
+                override fun close() { closed++ }
+            }
+        }
+        try {
+            assertEquals(ImportFailure.TRANSFER, assertFailsWith<LocalImportException> {
+                source.import(selection)
+            }.failure)
+            assertFailsWith<TimeoutCancellationException> { withTimeout(1_000) { source.import(selection) } }
+            assertEquals(2, closed)
+            assertTrue(published(owner).isEmpty())
+            assertTrue(partials(owner).isEmpty())
+        } finally { source.close(); source.awaitClosed(); owner.close() }
+    }
+
     @Test fun realEpubAndCbzValidateDespiteMisleadingExtensions()=runBlocking<Unit> {
         val owner=Owner();try {
             val epub=owner.source.import(selection(developmentEpubBytes(),"not-a-book.txt").first)
