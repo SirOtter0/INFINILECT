@@ -104,12 +104,16 @@ libraryLanguages:
 SELECT value FROM library_languages WHERE source_id = ? AND local_id = ? ORDER BY ordinal ASC LIMIT 33;
 libraryLanguagesPut:
 INSERT INTO library_languages VALUES (?, ?, ?, ?);
-historyAuthors:
-SELECT value FROM history_authors WHERE source_id = ? AND local_id = ? ORDER BY ordinal ASC LIMIT 65;
+historyAuthorsForPage:
+SELECT local_id, value FROM history_authors
+WHERE source_id = :source AND local_id IN :localIds
+ORDER BY local_id, ordinal LIMIT 6401;
 historyAuthorsPut:
 INSERT INTO history_authors VALUES (?, ?, ?, ?);
-historyLanguages:
-SELECT value FROM history_languages WHERE source_id = ? AND local_id = ? ORDER BY ordinal ASC LIMIT 33;
+historyLanguagesForPage:
+SELECT local_id, value FROM history_languages
+WHERE source_id = :source AND local_id IN :localIds
+ORDER BY local_id, ordinal LIMIT 3201;
 historyLanguagesPut:
 INSERT INTO history_languages VALUES (?, ?, ?, ?);
 

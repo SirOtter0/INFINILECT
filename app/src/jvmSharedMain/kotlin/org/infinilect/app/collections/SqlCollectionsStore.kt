@@ -108,12 +108,6 @@ internal class SqlCollectionsStore(
             LibraryReadingState.fromKey(row.reading_state), row.state_explicit == 1L, row.favorite == 1L,
             tags ?: q.entryTags(row.source_id, row.local_id).executeAsList().map { LibraryTag(it.id, it.name) })
     }
-    private fun LocalCollectionsDatabase.historyEntry(row: Reading_history): HistoryEntry {
-        val q = collectionsQueries
-        return HistoryEntry(PublicationSnapshot(PublicationId(SourceId(row.source_id),row.local_id),row.title,
-            PublicationType.valueOf(row.semantic_type),q.historyAuthors(row.source_id,row.local_id).executeAsList(),
-            q.historyLanguages(row.source_id,row.local_id).executeAsList(),row.source_url,row.rights),row.last_opened_at)
-    }
     val library: LibraryRepository = object : LibraryRepository {
         override suspend fun get(id: PublicationId): LocalStoreResult<LibraryEntry?> {
             if (!valid(id)) return LocalStoreResult.InvalidInput
@@ -267,7 +261,27 @@ internal class SqlCollectionsStore(
         }
         override suspend fun listRecent(limit: Int): LocalStoreResult<List<HistoryEntry>> {
             if (limit !in 1..100) return LocalStoreResult.InvalidInput
-            return operation(Operation.HISTORY_LIST) { db, _ -> db.collectionsQueries.historyList(limit.toLong()).executeAsList().map { db.historyEntry(it) } }
+            return operation(Operation.HISTORY_LIST) { db, _ ->
+                val q = db.collectionsQueries
+                val rows = q.historyList(limit.toLong()).executeAsList()
+                val authors = mutableMapOf<PublicationId, MutableList<String>>()
+                val languages = mutableMapOf<PublicationId, MutableList<String>>()
+                for ((source, ids) in rows.groupBy({ it.source_id }, { it.local_id })) {
+                    val sourceId = SourceId(source)
+                    for ((localId, value) in q.historyAuthorsForPage(source, ids).executeAsList()) {
+                        authors.getOrPut(PublicationId(sourceId, localId)) { mutableListOf() }.add(value)
+                    }
+                    for ((localId, value) in q.historyLanguagesForPage(source, ids).executeAsList()) {
+                        languages.getOrPut(PublicationId(sourceId, localId)) { mutableListOf() }.add(value)
+                    }
+                }
+                rows.map { row ->
+                    val id = PublicationId(SourceId(row.source_id), row.local_id)
+                    val publication = PublicationSnapshot(id, row.title, PublicationType.valueOf(row.semantic_type),
+                        authors[id].orEmpty(), languages[id].orEmpty(), row.source_url, row.rights)
+                    HistoryEntry(publication, row.last_opened_at)
+                }
+            }
         }
         override suspend fun remove(id: PublicationId): LocalStoreResult<Unit> {
             if (!valid(id)) return LocalStoreResult.InvalidInput
