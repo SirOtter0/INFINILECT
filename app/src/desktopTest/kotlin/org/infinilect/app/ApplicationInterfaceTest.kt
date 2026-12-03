@@ -149,7 +149,7 @@ class ApplicationInterfaceTest {
         val descriptions = PublicationDescriptions({ descriptionLoads++; synopsis }, dispatcher)
         val owner = ApplicationSources(listOf(SourceOption("Original fixtures",source,textReadingEnabled=true)),
             progress=progress, collections=collections, localImports=importer, appearance=settings, covers=if(artwork) covers else null, descriptions=descriptions, sessionDispatcher=dispatcher) {}
-        val app = owner.applicationSession()
+        val app = ApplicationSession(owner, scope.backgroundScope, dispatcher).also(owner::attach)
         var back: (() -> Unit)? = null
         var appAppearance: ReaderAppearance? = null
         var appearanceReports = 0
