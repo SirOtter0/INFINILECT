@@ -45,7 +45,7 @@ def check():
             assert {i.attrib["quantity"] for i in e} == {"one", "other"}, (locale, e.attrib)
             for item in e:
                 assert Counter(PARAMETER.findall(item.text or "")) == Counter(["1"]), (locale, e.attrib)
-    definitions = (ROOT / "app/src/commonMain/kotlin/org/infinilect/app/ui/LocalizedStrings.kt").read_text()
+    definitions = (ROOT / "app/src/commonMain/kotlin/org/infinilect/app/ui/LocalizedStrings.kt").read_text(encoding="utf-8")
     keys = re.findall(r"^    (\w+)\(Res.string\.(\w+),", definitions, re.MULTILINE)
     assert {name for _, name in keys} == expected.keys()
     assert all(key.lower() == resource for key, resource in keys)
@@ -60,7 +60,7 @@ def check():
     paths += list((ROOT / "desktopApp/src/main/kotlin").rglob("*.kt"))
     findings = []
     for file in sorted(paths):
-        for line_no, line in enumerate(file.read_text().splitlines(), 1):
+        for line_no, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
             if line.lstrip().startswith("//"):
                 continue
             for match in literal.finditer(line):
