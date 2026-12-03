@@ -44,6 +44,7 @@ subprojects {
         if (name == "androidLintTool") {
             // AGP resolves lint in a separate configuration from the buildscript.
             val safeLintVersions = listOf(
+                "org.apache.httpcomponents:httpclient:4.5.14",
                 "com.google.guava:guava:33.7.2-jre",
                 "org.apache.commons:commons-lang3:3.18.0",
                 "org.bouncycastle:bcpkix-jdk18on:1.85",
