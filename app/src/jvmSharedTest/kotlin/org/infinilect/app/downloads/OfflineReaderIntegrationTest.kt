@@ -33,8 +33,12 @@ internal class OfflineReaderOwner(val root: Path,val source: OfflineFixtureSourc
         assertEquals(DownloadStatus.DOWNLOADED,row.status,"${p.resources.single().format}: ${row.failure}")
     }
     suspend fun open(p: Publication): OpenPublicationState {
+        timedOfflineStage("catalogue ready") { withTimeout(10000) { downloads.catalogue.first { it.loaded } } }
+        assertIs<OpenPublicationState.Idle>(session.opening.value)
         session.openSaved(PublicationSnapshot.from(p))
-        return withTimeout(15000) {session.opening.first {it !is OpenPublicationState.Idle && it !is OpenPublicationState.Loading}}
+        return timedOfflineStage("prepare and observe ${p.resources.single().format}") {
+            withTimeout(15000) {session.opening.first {it !is OpenPublicationState.Idle && it !is OpenPublicationState.Loading}}
+        }
     }
     suspend fun close() {sources.close();sources.awaitProgressClosed()}
 }
@@ -54,7 +58,9 @@ internal suspend fun verifyOfflineReaders(scope: CoroutineScope,realPdf: Boolean
                 0->assertNotNull(assertIs<OpenPublicationState.Ready>(ready).publication)
                 1->assertIs<OpenPublicationState.EpubReady>(ready).publication
                 2->assertIs<OpenPublicationState.PageReady>(ready).publication
-                else->assertIs<OpenPublicationState.PdfReady>(ready).publication
+                else->assertIs<OpenPublicationState.PdfReady>(ready).also {
+                    assertIs<org.infinilect.app.reader.pdf.PdfFrame.Ready>(it.reader.state.value.frame)
+                }.publication
             }
             assertEquals(p.id,actual.id);assertEquals(p.resources,actual.resources)
             second.session.back()

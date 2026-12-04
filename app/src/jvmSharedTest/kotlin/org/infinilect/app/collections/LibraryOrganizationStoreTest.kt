@@ -141,7 +141,19 @@ class LibraryOrganizationStoreTest {
     }
     @Test fun fiveThousandEntriesAndAtomicBatchStayWithinExistingDatabaseBudget() = runTest {
         val s=store();val publications=List(5000) {publication("$it")}
-        for(p in publications) success(s.library.put(p,1))
+        driver().use { driver ->
+            val db = org.infinilect.app.collections.database.LocalCollectionsDatabase(driver)
+            db.transaction {
+                for (p in publications) {
+                    val q = db.collectionsQueries
+                    q.libraryPut(p.id.sourceId.value, p.id.localId, p.title, p.type.name, p.sourceUrl, p.rights,
+                        1, null, LibraryReadingState.NOT_STARTED.key)
+                    p.authors.forEachIndexed { index, author ->
+                        q.libraryAuthorsPut(p.id.sourceId.value, p.id.localId, index.toLong(), author)
+                    }
+                }
+            }
+        }
         val ids=publications.map {it.id}.toSet()
         val samples=List(5) { iteration ->
             val start=System.nanoTime()

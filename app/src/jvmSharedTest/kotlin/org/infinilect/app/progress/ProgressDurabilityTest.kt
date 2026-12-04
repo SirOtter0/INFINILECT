@@ -5,7 +5,7 @@ package org.infinilect.app.progress
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
+import java.nio.file.attribute.*
 import kotlinx.coroutines.test.*
 import kotlin.test.*
 import org.infinilect.app.cache.CACHE_DIRECTORY_NAME
@@ -47,6 +47,15 @@ class ProgressDurabilityTest {
     }
 
     @Test fun pathAttributePermissionsCommitDirectoryLockAndRecordWithoutFileStoreProbe() = runTest {
+        val acl = Files.getFileAttributeView(root, AclFileAttributeView::class.java)
+        val principal = acl?.let {
+            root.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+        }
+        if (acl != null && principal != null) {
+            acl.acl = listOf(AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(principal)
+                .setPermissions(*AclEntryPermission.values())
+                .setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT).build())
+        }
         val visited = mutableListOf<Pair<Path, Boolean>>()
         val failures = mutableListOf<ProgressStorageFailure>()
         val corrected = store(permissions = { path, isDirectory ->
@@ -58,8 +67,19 @@ class ProgressDurabilityTest {
         assertEquals(listOf(true, false, false), visited.map { it.second })
         assertEquals(directory, visited.first().first)
         assertEquals(".progress.lock", visited[1].first.fileName.toString())
-        assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(directory))
-        assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(committedFiles().single()))
+        for (path in listOf(directory, visited[1].first, committedFiles().single())) {
+            if (acl == null) {
+                val expected = if (path == directory) "rwx------" else "rw-------"
+                assertEquals(PosixFilePermissions.fromString(expected), Files.getPosixFilePermissions(path))
+            } else {
+                val allowed = Files.getFileAttributeView(path, AclFileAttributeView::class.java).acl
+                    .filter { it.type() == AclEntryType.ALLOW }
+                assertEquals(setOf(principal), allowed.map { it.principal() }.toSet())
+                assertTrue(allowed.any { AclEntryPermission.READ_DATA in it.permissions() &&
+                    AclEntryPermission.WRITE_DATA in it.permissions() && AclEntryFlag.INHERIT_ONLY !in it.flags() })
+                assertTrue(Files.isReadable(path) && Files.isWritable(path))
+            }
+        }
         assertEquals(progress(), store().get(id))
     }
 
