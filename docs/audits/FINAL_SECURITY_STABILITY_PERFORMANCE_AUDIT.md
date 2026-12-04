@@ -96,3 +96,43 @@ El último P95 empeoró. Se mantiene la optimización por la reducción verifica
 | Whitespace y dependencias | git diff --check sobre la base satisfactorio. Gradle se ejecutó en modo estricto. |
 
 **Decisión del candidato.** NO-GO para promover esta compilación multiplataforma. Quedan por resolver o acotar los fallos de Windows y realizar la actualización física y la lectura prolongada del checklist. Una ejecución correcta en Linux no cubre estas condiciones.
+
+## Estabilización multiplataforma de la PR #41
+
+Referencia inicial `62a0a98a16dcb2c72d9188efe627094185c9afaa`. Código de estabilización `2bbe3d680c902471d20cc5acba364d604648e17f`. La descripción de la PR enlaza el HEAD de entrega, que incluye este informe.
+
+La nueva línea base local se ejecutó en Windows 11 build 26300, es-ES, Temurin 21.0.13.1 y Gradle 9.7.1, con resolución offline estricta, dos trabajadores, stacktrace y las cuatro suites forzadas. Los casos usaron los permisos ordinarios del host. Los XML volvieron a registrar Core JVM 60/60, Core Android-host 60/60, App Desktop 44 fallos de 1.832 y App Android-host 23 de 1.541. Ninguna omisión. El ajuste anterior del adaptador AndroidLikeFileSystem ya estaba presente. Su regresión de conversión a File pasó; coincidieron los totales históricos, pero cambió la identidad de algunos fallos.
+
+| Causa | Tipo y corrección |
+|---|---|
+| Rutas iniciadas en / sin unidad en Windows | Fixture. Cache, preferencias, biblioteca, importación y lectores interpretaban las políticas Linux, macOS y Windows sobre el proveedor NIO real del host. FixturePaths construye rutas absolutas con el proveedor en ejecución. Se mantienen los casos negativos de ruta relativa. El fixture JDBC usa caracteres válidos de Windows, espacio, acento, %, # y Unicode; en Unix sigue incluyendo el signo de interrogación literal. |
+| Eliminación de sesiones EPUB/TXT abandonadas | Producto. Windows no permite eliminar el archivo de bloqueo mientras su RandomAccessFile permanece abierto. La limpieza sólo termina después de adquirir el bloqueo, limpiar el contenido autorizado y cerrar el canal. Los casos existentes comprueban que archivos ajenos se conservan. |
+| Primer elemento de LazyColumn y primer párrafo visible | Producto y oráculo. El espacio de 14 dp posterior a un párrafo puede seguir en pantalla cuando el texto de ese párrafo ya salió del viewport. El código usa los límites de los elementos y guarda offset cero cuando el siguiente texto empieza más abajo. Los dos casos dirigidos de EpubReadingExperienceTest comparan la identidad guardada con el texto que intersecta el viewport, y siguen comprobando que una precarga pendiente no avance la posición. |
+| Tema, planificador y redondeo de navegación | Dos fixtures dependían del tema del escritorio y del hilo de decodificación real. Ahora fijan ambos en el entorno de prueba. En producción, ApplicationNavigation reparte píxeles enteros para evitar que una pestaña de 48 dp acabe midiendo 47 px a densidad 1. El caso catalán a 320 px y escala 1,5 sigue exigiendo el área táctil original. |
+| MissingClass del receiver | En la base, Lint señalaba la declaración del launcher aunque el DEX contenía la clase de la biblioteca KMP. Un experimento trasladó la declaración a la biblioteca: el error desapareció. La solución final mantiene la declaración en el launcher y define allí la clase concreta; el tratamiento del callback reside en la biblioteca. Se conserva el nombre público, Intent explícito y verificación del manifiesto fusionado. No se suprimió el diagnóstico. La comparación delimita el problema a la resolución entre módulos; no demuestra un defecto interno específico de AGP ni de los separadores de rutas. |
+| Enlaces simbólicos y atributos POSIX | Entorno/fixture. En este Windows sin privilegios, Files.createSymbolicLink falla antes de invocar el código que comprueba el enlace. NTFS tampoco implementa getPosixFilePermissions. Estos casos siguen activos. Sus resultados locales no demuestran cómo respondería el producto al enlace real. |
+
+**Comprobación interactiva.** Se inició una copia del app image inicial con perfil separado en una ruta con espacios, acento y carácter CJK. Se verificó la ventana INFINILECT, la pantalla de Inicio en español y, tras pulsar Biblioteca, la pantalla con filtro, contador y pestaña Biblioteca seleccionada. La X cerró la ventana y el proceso dejó de aparecer. Las capturas son de esa ejecución. La prueba interactiva verificó navegación y cierre; los escenarios con libros se contabilizan aparte en los XML de las suites.
+
+El workflow ejecuta jobs obligatorios para Ubuntu 24.04 y Windows Server 2022, con permisos de lectura, acciones fijadas por SHA, Gradle estricto y fail-fast desactivado. Windows Server CI y Windows 11 local tienen distintos privilegios y perfiles de rendimiento. En la primera ejecución de la matriz, Ubuntu pasó. En Windows CI aparecieron además plazos agotados en la carga de 5.000 publicaciones y en la apertura de un PDF offline. Se conserva la evidencia separada del resultado funcional local de esos mismos casos. [Primera matriz](https://github.com/SirOtter0/INFINILECT/actions/runs/47176430002)
+
+### Resultados posteriores y decisión
+
+| Windows 11, ejecución completa | Base | Código final |
+|---|---:|---:|
+| Core JVM | 0 fallos / 60 | 0 / 60 |
+| Core Android-host | 0 / 60 | 0 / 60 |
+| App Desktop | 44 / 1.832 | 18 / 1.832 |
+| App Android-host | 23 / 1.541 | 16 / 1.541 |
+| Lint debug y release | MissingClass en ambas | 0 errores y 1 aviso GradleDependency en cada variante |
+| Distribución Windows | Generada | Generada; ventana, navegación Inicio→Biblioteca y salida por la X verificadas una segunda vez en el paquete final |
+
+Los XML finales registran cero omisiones. Desktop tiene 16 fallos de preparación de enlaces, uno al consultar permisos POSIX y una excepción interna de Compose RectList en coverGridHasThreePhoneColumnsWithSeparateTitlesAndNoPermanentActionRows. El caso de la cuadrícula pasó por separado después de conservar los XML completos. Su causa última sigue abierta (RA-07). En Android-host hay 15 fallos de preparación de enlaces y uno de permisos POSIX. El resto de los casos pasó, incluidas las regresiones EPUB, el reinicio con descargas offline y los cuatro lectores, biblioteca, favoritos, etiquetas, historial y el fixture JDBC con Unicode. No se extrapola a Android físico.
+
+Gradle ejecutó Lint estricto en las dos variantes, sin MissingClass y sin supresiones. Los manifiestos fusionados conservan el receiver no exportado, con cero intent-filter y sin permiso de instalación. Se verificó la definición de clase en el DEX de la APK release sin firmar (SHA-256 0f1a9a7b2236d54ebca2cfde3eb88128462c707185e9b0ac883951f330c5bb8f), su CRC ZIP y su alineación de 16 KiB.
+
+Los cambios se pueden inspeccionar en el [diff de estabilización](https://github.com/SirOtter0/INFINILECT/compare/62a0a98a16dcb2c72d9188efe627094185c9afaa...2bbe3d680c902471d20cc5acba364d604648e17f). Se reforzaron las pruebas existentes de posición EPUB y se portaron los fixtures de rutas, tema y planificación. Se conservaron las aserciones de continuidad, alcance de archivos y tamaño del área táctil. El código de producto modificado se concentra en EpubReader, ApplicationNavigation, FileEpubPreparer, FileTextPreparer y el receiver del launcher.
+
+En el [run del código final](https://github.com/SirOtter0/INFINILECT/actions/runs/47281771446) el job Ubuntu pasó. En Windows Server fallaron 3 de 1.832 casos Desktop y 2 de 1.541 Android-host: permisos POSIX y el plazo de 1 minuto de la prueba de 5.000 publicaciones en ambas suites, más el plazo de 15 segundos para abrir el PDF offline en Desktop. El mismo caso PDF pasa en Windows 11 local. La evidencia no discrimina entre latencia del runner y respuesta tardía del producto. Ninguno de estos fallos está marcado como permitido.
+
+**NO-GO para promover el candidato de pruebas multiplataforma.** El empaquetado, Lint y la navegación del ejecutable Windows quedaron verificados. Siguen abiertos el fallo intermitente de la cuadrícula, la portabilidad de las comprobaciones del sistema de archivos y los dos vencimientos reproducidos en CI Windows. La instalación física y la actualización firmada conservando datos siguen siendo requisitos separados.
