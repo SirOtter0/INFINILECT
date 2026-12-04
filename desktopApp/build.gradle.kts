@@ -14,6 +14,9 @@ compose.desktop {
     application {
         mainClass = "org.infinilect.app.MainKt"
         nativeDistributions {
+            windows.iconFile.set(project.file("icons/book.ico"))
+            linux.iconFile.set(project.file("src/main/resources/icons/book.png"))
+            macOS.iconFile.set(project.file("icons/book.icns"))
             // Windows executable metadata requires numeric version components.
             windows.packageVersion = project.version.toString().substringBefore('-')
             // The bundled runtime must support Ktor's Java engine and SQLite JDBC.

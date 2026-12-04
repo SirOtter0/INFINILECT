@@ -35,8 +35,10 @@ La autorización para publicar requiere aceptación física documentada y decisi
 | Archivo de prueba | SHA-256 |
 |---|---|
 | INFINILECT-0.1.0-code2-UNSIGNED.apk | db8176df3eb58633707d659b9467a82b6a29f3ae1773b084eecbcb836aa55886 |
-| INFINILECT-0.1.0-Windows-TEST.zip | ef8dacfc75dfdd858643af50c5eec3fa49fcf9034ac842b755f21eec40978c61 |
+| INFINILECT-0.1.0-Windows-TEST.zip | 931b71192aa0745154a372ab6af7a401437e9636e2891099c02f44cfc4bec84f |
 
 El APK empaquetado identifica el paquete y la versión de la tabla anterior, con minSdk 26 y targetSdk 37. Declara INTERNET, ACCESS_NETWORK_STATE y el permiso privado DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION del paquete. El manifiesto desactiva el respaldo y carece de permiso de instalación. Se confirmó ausencia de firma, verificación ZIP de 16 KiB satisfactoria y alineación de los 19 segmentos ELF LOAD inspeccionados. El SHA-256 firmado queda pendiente hasta que el custodio firme y verifique su copia. La ejecución en un dispositivo de páginas de 16 KiB queda pendiente.
 
 Los 232 archivos del ZIP Windows coinciden con el inventario de la distribución; el ejecutable declara FileVersion y ProductVersion 0.1.0. Linux se valida mediante el job Ubuntu. El equipo local carece de entorno Linux para conservar otro paquete. En la entrega local, SHA256SUMS.txt identifica los archivos, Windows-SHA256.txt detalla el contenido del ZIP y elf-16k.csv contiene los resultados por segmento.
+
+El candidato Desktop utiliza el mismo libro blanco y fondo #203440 del icono adaptativo Android. Windows incluye nueve tamaños ICO (16–256 px), Linux un PNG RGBA de 1024 px y macOS un ICNS de hasta 1024 px. La ventana carga el PNG desde los recursos del JAR. En Windows se verificó el libro en el ejecutable, el título de la ventana, el botón de la barra de tareas y un acceso directo que hereda el icono del ejecutable.
