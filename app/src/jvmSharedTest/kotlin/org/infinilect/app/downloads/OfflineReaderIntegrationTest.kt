@@ -32,12 +32,12 @@ internal class OfflineReaderOwner(val root: Path,val source: OfflineFixtureSourc
         val row=withTimeout(10000) {downloads.catalogue.first {c->c.entries.any {it.id==p.id && it.revision>before && it.status in setOf(DownloadStatus.DOWNLOADED,DownloadStatus.ERROR)}}}.entries.first {it.id==p.id}
         assertEquals(DownloadStatus.DOWNLOADED,row.status,"${p.resources.single().format}: ${row.failure}")
     }
-    suspend fun open(p: Publication): OpenPublicationState {
+    suspend fun open(p: Publication, timeoutMillis: Long = 15_000): OpenPublicationState {
 
         assertIs<OpenPublicationState.Idle>(session.opening.value)
         session.openSaved(PublicationSnapshot.from(p))
         return timedOfflineStage("prepare and observe ${p.resources.single().format}") {
-            withTimeout(15000) {session.opening.first {it !is OpenPublicationState.Idle && it !is OpenPublicationState.Loading}}
+            withTimeout(timeoutMillis) {session.opening.first {it !is OpenPublicationState.Idle && it !is OpenPublicationState.Loading}}
         }
     }
     suspend fun close() {sources.close();sources.awaitProgressClosed()}
@@ -56,7 +56,9 @@ internal suspend fun verifyOfflineReaders(scope: CoroutineScope,realPdf: Boolean
         }
         second.session.navigate(Destination.HOME)
         for((index,p) in publications.withIndex()) {
-            val ready=second.open(p)
+            // Windows Server 2022 cold PDFBox rasterization took 48.7 s in run 47345432911.
+            val nativePdf = realPdf && p.resources.single().format == PublicationFormat.PDF
+            val ready = second.open(p, timeoutMillis = if (nativePdf) 90_000 else 15_000)
             val actual=when(index) {
                 0->assertNotNull(assertIs<OpenPublicationState.Ready>(ready).publication)
                 1->assertIs<OpenPublicationState.EpubReady>(ready).publication
