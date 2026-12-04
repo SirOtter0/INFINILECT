@@ -1,0 +1,60 @@
+# Firma local y ensayo de actualización en realme C55
+
+Completar este protocolo bajo control del propietario. Usar almacenamiento privado cifrado fuera del checkout para las evidencias del teléfono. Conservar también los documentos originales importados. Una captura permite comparar el estado, pero no restaurar los datos.
+
+## Inspección previa de solo lectura
+
+En PowerShell, seleccionar expresamente el número de serie de adb devices -l y comprobar modelo, usuario Android y paquete. Si hay un perfil de trabajo u otro usuario, identificar la instalación que se va a probar.
+
+~~~powershell
+$serial = Read-Host 'Serie del C55'
+$bt = Join-Path $env:ANDROID_HOME 'build-tools/37.0.0'
+adb -s $serial shell getprop ro.product.model
+adb -s $serial shell am get-current-user
+adb -s $serial shell dumpsys package org.infinilect.app
+adb -s $serial shell pm path org.infinilect.app
+~~~
+
+Registrar versionName, versionCode, flags DEBUGGABLE y rutas. Copiar al PC base.apk y, si aparecen, todas las APK split con adb -s $serial pull RUTA_REMOTA RUTA_LOCAL. Guardar cada certificado y SHA-256 de archivo por separado. Repetir para cualquier APK debug histórica conservada. En esta preparación no se encontró una APK debug histórica en el espacio de trabajo ni se inspeccionó el teléfono. El certificado de una nueva compilación debug no identifica el de una instalación anterior.
+
+~~~powershell
+& "$bt/aapt2.exe" dump badging .\base.apk
+& "$bt/apksigner.bat" verify --verbose --print-certs .\base.apk
+Get-FileHash .\base.apk -Algorithm SHA256
+~~~
+
+## Firma fuera del repositorio
+
+El custodio debe disponer ya de la clave autorizada. Mantener el almacén, las copias de trabajo y el resultado firmado fuera del repositorio. Usar una sesión local interactiva sin transcripción ni registro de secretos. No incluir contraseñas en órdenes, variables ni archivos de configuración. Trabajar con nombres nuevos y preservar el original.
+
+~~~powershell
+$unsigned = '.\INFINILECT-0.1.0-code2-UNSIGNED.apk'
+$aligned = '.\INFINILECT-0.1.0-code2-aligned.apk'
+$signed = '.\INFINILECT-0.1.0-code2-TEST-signed.apk'
+& "$bt/zipalign.exe" -P 16 -f 4 $unsigned $aligned
+if ($LASTEXITCODE) { throw 'Falló la alineación' }
+& "$bt/apksigner.bat" sign --ks $almacenExterno --ks-key-alias $aliasAutorizado --v2-signing-enabled true --v3-signing-enabled true --out $signed $aligned
+if ($LASTEXITCODE) { throw 'Falló la firma' }
+& "$bt/apksigner.bat" verify --verbose --print-certs $signed
+if ($LASTEXITCODE) { throw 'Firma inválida' }
+& "$bt/zipalign.exe" -c -P 16 -v 4 $signed
+if ($LASTEXITCODE) { throw 'Alineación inválida' }
+& "$bt/aapt2.exe" dump badging $signed
+& "$bt/aapt2.exe" dump permissions $signed
+Get-FileHash $signed -Algorithm SHA256
+~~~
+
+Asignar previamente $almacenExterno y $aliasAutorizado a la ruta privada y al alias existentes. Confirmar v2 y v3 en la salida, paquete org.infinilect.app, código 2, nombre 0.1.0, ausencia de DEBUGGABLE y REQUEST_INSTALL_PACKAGES. Comparar permisos con la inspección de la APK sin firmar. Cualquier modificación posterior exige nueva verificación y hash. La alineación ZIP de bibliotecas sin comprimir y la alineación ELF de cada segmento LOAD son controles distintos. Registrar ambas y ensayar en un sistema de 16 KiB si está disponible.
+
+Debug suele usar una clave del entorno de desarrollo y permite depuración. Release usa la identidad elegida por el custodio. Para conservar datos se requiere el mismo paquete, un código de versión compatible y la misma identidad de firma. Una rotación solo es admisible con linaje autorizado verificable y soporte confirmado para la versión Android del C55, con ensayo previo equivalente. Una huella diferente sin esa evidencia obliga a detenerse. No sustituir el certificado previsto para distribución por una clave debug para forzar la actualización.
+
+## Respaldo y puertas de aceptación
+
+1. Registrar el estado de biblioteca, historial, favoritos, etiquetas, ajustes y descargas. Preparar contenido sintético distinguible con posiciones concretas en EPUB, PDF, TXT y CBZ. Tomar capturas del antes y anotar títulos, localizadores, orden y número de elementos.
+2. El manifiesto declara allowBackup=false. Verificar una vía real de recuperación antes de tocar una instalación con datos valiosos. En debug, comprobar que adb shell run-as org.infinilect.app id funciona. Con la aplicación en reposo y cerrada por el operador, una vía posible es extraer su directorio privado mediante run-as y tar, por un canal binario, conservando juntos la base y sus ficheros auxiliares. Ejemplo desde cmd.exe en un directorio cifrado: adb -s SERIE exec-out run-as org.infinilect.app tar -cf - . > c55-datos.tar. Comprobar el código de salida, listar el archivo con tar -tf, calcular SHA-256 y ensayar su restauración con el mismo paquete debug y certificado en un dispositivo desechable. Abrir la copia restaurada y comparar biblioteca, posiciones y descargas, incluidos los documentos externos necesarios. Un listado y un hash por sí solos no validan la restauración.
+3. Si run-as no está disponible, exigir una exportación o copia del fabricante cuya restauración se haya probado para esta aplicación. Si falta una copia restaurable, detener la prueba sobre los datos existentes. Un dispositivo dedicado con datos sintéticos permite ensayar el flujo sin arriesgar la instalación principal.
+4. Comparar package ID, código instalado, certificado SHA-256, usuario y compatibilidad del sistema con los del candidato firmado. Para este ensayo exigir código instalado inferior a 2. Si hay duda, detenerse. Una instalación paralela exige otro applicationId y una identidad visual explícita de prueba, en un perfil de prueba identificado. Este candidato conserva el paquete original. Una variante paralela solo sirve para aceptación funcional, no prueba migración.
+5. Únicamente tras superar los controles y con aprobación física del propietario, ejecutar adb -s SERIE install -r ARCHIVO_FIRMADO.apk. Registrar la respuesta. Ante cualquier fallo, detenerse sin desinstalar, borrar datos ni forzar una bajada de versión.
+6. Repetir inspección de versión y firma, comparar cada dato antes/después, abrir los cuatro formatos, reanudar sus posiciones y probar cancelación, reinicio y modo avión. Documentar desviaciones y guardar la evidencia. Si falla la conservación, suspender la distribución y preservar el estado para diagnóstico.
+
+[Documentación de firma](https://developer.android.com/studio/publish/app-signing) · [apksigner](https://developer.android.com/tools/apksigner) · [Compatibilidad con páginas de 16 KiB](https://developer.android.com/guide/practices/page-sizes)
