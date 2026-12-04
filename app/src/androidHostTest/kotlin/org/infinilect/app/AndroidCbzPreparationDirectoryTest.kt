@@ -9,8 +9,8 @@ import kotlin.test.assertNotEquals
 
 class AndroidCbzPreparationDirectoryTest {
     @Test fun preparedArchivesUseThePrivateEvictableCacheNotPersistentFiles() {
-        val cache = File("/private/app/cache")
-        val files = File("/private/app/files")
+        val cache = File(fixturePath("private/app/cache"))
+        val files = File(fixturePath("private/app/files"))
         assertEquals(File(cache, "cbz-preparation-v1").toPath(), androidCbzPreparationDirectory(cache))
         assertNotEquals(File(files, "cbz-preparation-v1").toPath(), androidCbzPreparationDirectory(cache))
     }

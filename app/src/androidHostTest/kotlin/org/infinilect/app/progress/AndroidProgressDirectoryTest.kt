@@ -2,6 +2,8 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app.progress
 
+import org.infinilect.app.fixturePath
+
 import java.io.File
 import kotlin.test.*
 import org.infinilect.app.androidProgressDirectory
@@ -15,8 +17,8 @@ import org.infinilect.core.*
 
 class AndroidProgressDirectoryTest {
     @Test fun usesPrivateFilesPathAndNeverPrivateCachePath() {
-        val files=File("/data/user/0/org.infinilect.app/files")
-        val cache=File("/data/user/0/org.infinilect.app/cache")
+        val files=File(fixturePath("data/user/0/org.infinilect.app/files"))
+        val cache=File(fixturePath("data/user/0/org.infinilect.app/cache"))
         assertEquals(files.toPath().resolve("reading-progress-v1"),androidProgressDirectory(files))
         assertNotEquals(androidCacheDirectory(cache),androidProgressDirectory(files))
         assertFalse(androidProgressDirectory(files).startsWith(cache.toPath()))
