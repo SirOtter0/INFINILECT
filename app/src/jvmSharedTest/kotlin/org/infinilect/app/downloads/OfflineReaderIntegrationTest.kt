@@ -33,7 +33,7 @@ internal class OfflineReaderOwner(val root: Path,val source: OfflineFixtureSourc
         assertEquals(DownloadStatus.DOWNLOADED,row.status,"${p.resources.single().format}: ${row.failure}")
     }
     suspend fun open(p: Publication): OpenPublicationState {
-        timedOfflineStage("catalogue ready") { withTimeout(10000) { downloads.catalogue.first { it.loaded } } }
+
         assertIs<OpenPublicationState.Idle>(session.opening.value)
         session.openSaved(PublicationSnapshot.from(p))
         return timedOfflineStage("prepare and observe ${p.resources.single().format}") {
@@ -51,6 +51,9 @@ internal suspend fun verifyOfflineReaders(scope: CoroutineScope,realPdf: Boolean
     val networkCalls=source.metadataCalls to source.opens
     val second=OfflineReaderOwner(root,source,scope,realPdf)
     try {
+        timedOfflineStage("retained catalogue after restart") {
+            withTimeout(10000) { second.downloads.catalogue.first { it.loaded } }
+        }
         second.session.navigate(Destination.HOME)
         for((index,p) in publications.withIndex()) {
             val ready=second.open(p)
