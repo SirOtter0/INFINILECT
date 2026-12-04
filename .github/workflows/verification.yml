@@ -46,3 +46,17 @@ jobs:
             :core:jvmTest :core:testAndroidHostTest :app:desktopTest :app:testAndroidHostTest \
             :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:check \
             :androidApp:lintRelease :androidApp:verifyDebugLanguageResources :desktopApp:createDistributable
+      - name: Report library and offline reader timings
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for report in sorted(Path("app/build/test-results").glob("*/TEST-*.xml")):
+              if report.name.endswith(("LibraryOrganizationStoreTest.xml", "OfflineDesktopPdfTest.xml")):
+                  print(report.parent.name, report.name)
+                  suite = ET.parse(report).getroot()
+                  print(suite.findtext("system-out") or "")
+                  for case in suite.findall("testcase"):
+                      print(case.get("name"), case.get("time"), "s")
+          PY
