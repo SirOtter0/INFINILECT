@@ -45,17 +45,22 @@ private fun compactNavigationWeights(width: androidx.compose.ui.unit.Dp): List<F
     val measurer = rememberTextMeasurer(cacheSize = 5)
     return remember(width, strings, density, style, measurer) {
         val available = with(density) { width.toPx() }
-        val minimum = with(density) { 48.dp.toPx() }
+        val minimum = with(density) { 48.dp.roundToPx().toFloat() }
         val padding = with(density) { 8.dp.toPx() } + 2f // Pixel rounding must not truncate a fitting word.
         val desired = applicationDestinations.map { target ->
             (measurer.measure(strings[target.labelKey()], style, softWrap = false, maxLines = 1).size.width + padding).coerceAtLeast(minimum)
         }
         val sum = desired.sum()
-        when {
-            available <= minimum * desired.size -> List(desired.size) { 1f }
+        val widths = when {
+            available <= minimum * desired.size -> List(desired.size) { available / desired.size }
             sum <= available -> desired.map { it + (available - sum) / desired.size }
             else -> desired.map { minimum + (it - minimum) * (available - minimum * desired.size) / (sum - minimum * desired.size) }
         }
+        // Allocate whole pixels before Row distributes rounding error to the first tab.
+        val pixels = widths.map { it.toInt() }.toMutableList()
+        val remaining = (available.toInt() - pixels.sum()).coerceIn(0, pixels.size)
+        widths.indices.sortedByDescending { widths[it] - pixels[it] }.take(remaining).forEach { pixels[it]++ }
+        pixels.map { it.coerceAtLeast(1).toFloat() }
     }
 }
 

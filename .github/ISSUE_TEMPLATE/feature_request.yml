@@ -1,0 +1,23 @@
+name: Feature request
+description: Describe a reading, library or accessibility need.
+body:
+  - type: markdown
+    attributes:
+      value: This request is public. Omit passwords, private keys, tokens, personal data and private documents.
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What change would help?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatives and context
+      description: Include relevant formats or platforms.

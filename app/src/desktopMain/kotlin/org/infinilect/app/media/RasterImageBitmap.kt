@@ -7,7 +7,10 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import org.jetbrains.skia.*
 import kotlinx.coroutines.*
 
-internal actual suspend fun rasterImageBitmap(raster: Raster): ImageBitmap = withContext(Dispatchers.IO) {
+internal actual suspend fun rasterImageBitmap(raster: Raster): ImageBitmap =
+    rasterImageBitmap(raster, Dispatchers.IO)
+
+internal suspend fun rasterImageBitmap(raster: Raster, dispatcher: CoroutineDispatcher): ImageBitmap = withContext(dispatcher) {
     currentCoroutineContext().ensureActive()
     val pixels = ByteArray(raster.argb.size * 4)
     for (i in raster.argb.indices) {

@@ -2,6 +2,8 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app.reader
 
+import org.infinilect.app.fixturePath
+
 import java.nio.file.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
@@ -230,15 +232,15 @@ class FileTextDocumentTest {
         assertEquals(TextFailure.STORAGE, assertFailsWith<TextDocumentException> { doc.window(1) }.failure)
     } }
     @Test fun androidPathUsesCacheAndRejectsRelativeBase() {
-        assertEquals(Paths.get("/private/cache/reader-text-v1"), androidTextDirectory(Paths.get("/private/cache")))
+        assertEquals(Paths.get(fixturePath("private/cache/reader-text-v1")), androidTextDirectory(Paths.get(fixturePath("private/cache"))))
         assertNull(androidTextDirectory(Paths.get("relative/cache")))
     }
     @Test fun desktopPathIsPerUserCacheIndependentOfPersistentData() {
-        assertEquals(Paths.get("/user/cache/org.infinilect.app/reader-text-v1"), desktopTextDirectory("Linux", "/home/user", mapOf("XDG_CACHE_HOME" to "/user/cache")))
-        assertEquals(Paths.get("/home/user/.cache/org.infinilect.app/reader-text-v1"), desktopTextDirectory("Linux", "/home/user", mapOf("XDG_CACHE_HOME" to "relative")))
+        assertEquals(Paths.get(fixturePath("user/cache/org.infinilect.app/reader-text-v1")), desktopTextDirectory("Linux", fixturePath("home/user"), mapOf("XDG_CACHE_HOME" to fixturePath("user/cache"))))
+        assertEquals(Paths.get(fixturePath("home/user/.cache/org.infinilect.app/reader-text-v1")), desktopTextDirectory("Linux", fixturePath("home/user"), mapOf("XDG_CACHE_HOME" to "relative")))
         assertNull(desktopTextDirectory("Linux", "relative", emptyMap()))
-        assertEquals(Paths.get("/home/user/Library/Caches/org.infinilect.app/reader-text-v1"), desktopTextDirectory("Mac OS X", "/home/user", emptyMap()))
-        assertEquals(Paths.get("/local/org.infinilect.app/reader-text-v1"), desktopTextDirectory("Windows", "/home/user", mapOf("LOCALAPPDATA" to "/local")))
+        assertEquals(Paths.get(fixturePath("home/user/Library/Caches/org.infinilect.app/reader-text-v1")), desktopTextDirectory("Mac OS X", fixturePath("home/user"), emptyMap()))
+        assertEquals(Paths.get(fixturePath("local/org.infinilect.app/reader-text-v1")), desktopTextDirectory("Windows", fixturePath("home/user"), mapOf("LOCALAPPDATA" to fixturePath("local"))))
     }
     @Test fun platformProvidedParentAliasWorksWithoutAllowingNamespaceSymlink() = runTest { fixture { root, _ ->
         val real = Files.createDirectory(root.resolve("private-cache"))

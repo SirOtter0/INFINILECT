@@ -358,9 +358,15 @@ private fun ChapterBody(reader: EpubReaderController, ready: EpubReaderState.Rea
     LaunchedEffect(ready.presentation, restored) {
         if (!restored) return@LaunchedEffect
         snapshotFlow {
-            val key = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key
-            EpubScrollSample(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, list.isScrollInProgress, key, latestReady.ticket,
-                layouts[latestReady.chapter.startBlock + list.firstVisibleItemIndex])
+            val info = list.layoutInfo
+            // A paragraph can remain the first lazy item while only its trailing gap is visible.
+            val item = info.visibleItemsInfo.firstOrNull {
+                it.index >= list.firstVisibleItemIndex && it.offset + it.size > info.viewportStartOffset
+            }
+            val index = item?.index ?: list.firstVisibleItemIndex
+            val pixels = if (index == list.firstVisibleItemIndex) list.firstVisibleItemScrollOffset else 0
+            EpubScrollSample(index, pixels, list.isScrollInProgress, item?.key, latestReady.ticket,
+                layouts[latestReady.chapter.startBlock + index])
         }.collect { (index, pixels, scrolling, key, ticket, layout) ->
             val frame = latestReady
             // The first layout after a rolling rebase may still contain old local indices.
@@ -371,7 +377,7 @@ private fun ChapterBody(reader: EpubReaderController, ready: EpubReaderState.Rea
             val block = frame.chapter.blocks.getOrNull(index) ?: return@collect
             // Loading presentation is never an authoritative saved position.
             if (block.image != null && (latestMedia[block.image] == null || (latestMedia[block.image] is EpubMediaState.Ready && latestBitmaps[block.image] == null))) return@collect
-            val points = if (block.image != null || block.kind == EpubBlockKind.SEPARATOR) 0 else {
+            val points = if (pixels == 0 || block.image != null || block.kind == EpubBlockKind.SEPARATOR) 0 else {
                 if (layout == null) return@collect
                 val line = layout.getLineForVerticalPosition(pixels.toFloat())
                 val displayBlock = latestProjection?.getOrNull(index)?.takeIf { it.source === block }

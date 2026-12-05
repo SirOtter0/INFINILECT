@@ -31,7 +31,7 @@ class DiscoveryInterfaceTest {
             collections=ApplicationCollections(data.library,data.history,StandardTestDispatcher(test.testScheduler)),appearance=appearance,
             sessionDispatcher=StandardTestDispatcher(test.testScheduler)) {}
         val app=owner.applicationSession()
-        val scene=ImageComposeScene(width,height,Density(1f,fontScale))
+        val scene=ImageComposeScene(width,height,Density(1f,fontScale),coroutineContext=StandardTestDispatcher(test.testScheduler))
         var back: (() -> Unit)?=null
         init {
             source.respond={request,token->

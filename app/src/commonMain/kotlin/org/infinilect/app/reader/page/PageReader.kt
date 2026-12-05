@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import org.infinilect.app.media.Raster
 import org.infinilect.app.media.rasterImageBitmap
 import org.infinilect.core.PageEntry
 
@@ -65,15 +66,16 @@ internal fun PageReader(reader: PageReaderController, saveFailed: Boolean, onBac
     publicationActions: (@Composable () -> Unit)? = null,
     notices: (@Composable () -> Unit)? = null,
     controlsDark: Boolean = !MaterialTheme.colors.isLight,
+    bitmapConverter: suspend (Raster) -> ImageBitmap = ::rasterImageBitmap,
 ) {
     val strings = LocalAppStrings.current
     val state by reader.state.collectAsState()
     val settingsFailed by reader.settingsSaveFailed.collectAsState()
     val readyFrames = state.frames.filterValues { it is PageFrame.Ready }
     val conversionFrames by rememberUpdatedState(readyFrames)
-    val presented by produceState<Map<Int, PageConversion<ImageBitmap>>>(emptyMap(), reader) {
+    val presented by produceState<Map<Int, PageConversion<ImageBitmap>>>(emptyMap(), reader, bitmapConverter) {
         convertPageFrames(snapshotFlow { conversionFrames.mapValues { (_, frame) -> (frame as PageFrame.Ready).stamp } },
-            { conversionFrames }, ::rasterImageBitmap) { value = it }
+            { conversionFrames }, bitmapConverter) { value = it }
     }
     // Never flash an obsolete frame during the coroutine/recomposition handover.
     val validConversions = presented.filter { (index, old) -> (readyFrames[index] as? PageFrame.Ready)?.stamp == old.stamp }

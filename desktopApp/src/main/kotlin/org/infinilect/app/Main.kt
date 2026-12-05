@@ -7,7 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
+import javax.imageio.ImageIO
 import androidx.compose.ui.window.application
 
 fun main() = application {
@@ -15,7 +18,11 @@ fun main() = application {
     val picker = remember { org.infinilect.app.imports.DesktopLocalFilePicker() }
     DisposableEffect(sources) { onDispose { sources.close() } }
     val scope = rememberCoroutineScope()
-    Window(onCloseRequest = {
+    val bookIcon = remember {
+        val resource = requireNotNull(Thread.currentThread().contextClassLoader.getResource("icons/book.png"))
+        BitmapPainter(ImageIO.read(resource).toComposeImageBitmap())
+    }
+    Window(icon = bookIcon, onCloseRequest = {
         sources.close()
         scope.launch {
             // A quick close must drain the final global preference choice before process exit.

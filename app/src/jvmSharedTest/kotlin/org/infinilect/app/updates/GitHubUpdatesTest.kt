@@ -8,6 +8,7 @@ import io.ktor.utils.io.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import kotlinx.serialization.json.*
+import org.infinilect.app.progress.AndroidLikeFileSystem
 import java.io.IOException
 import java.nio.file.*
 import kotlin.test.*
@@ -109,12 +110,15 @@ class GitHubUpdatesTest {
         failure(UpdateFailure.CONNECTION) {throw javax.net.ssl.SSLHandshakeException("Synthetic TLS failure")}
     }
     @Test fun signedSyntheticPayloadIsFullyVerifiedAndRecheckedBeforeSystemCopy()=runTest {
-        val envelope=SyntheticUpdates.envelope();val root=Files.createTempDirectory("updates-test");val installer=Installer();var requests=0
+        val envelope=SyntheticUpdates.envelope();val directory=Files.createTempDirectory("updates-test");val installer=Installer();var requests=0
+        val androidFileSystem = AndroidLikeFileSystem(directory.fileSystem)
+        val root = androidFileSystem.wrap(directory)
         val b=GitHubUpdates(root,installer,SyntheticUpdates.trust,MockEngine {r ->
             requests++;respond(if(r.url.encodedPath.endsWith(".json")) envelope else SyntheticUpdates.bytes,headers=headersOf(HttpHeaders.ContentType,"application/octet-stream"))
         },{SyntheticUpdates.now},StandardTestDispatcher(testScheduler))
         val progress=mutableListOf<Triple<Long,Long,Boolean>>()
         val token=b.prepare(SyntheticUpdates.release(envelope)) {a,c,v -> progress+=Triple(a,c,v)}
+        assertEquals(0, androidFileSystem.fileStoreQueries)
         assertEquals(2,requests);assertEquals(1,installer.inspected);assertTrue(progress.last().third)
         assertFalse(Files.exists(root.resolve("payload.part")));assertTrue(Files.exists(root.resolve("candidate.apk")))
         installer.permission=true;assertEquals(InstallHandoff.PERMISSION,b.install(token));assertTrue(Files.exists(root.resolve("candidate.apk")))

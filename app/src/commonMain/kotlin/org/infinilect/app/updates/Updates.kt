@@ -87,6 +87,14 @@ internal class UpdateController(val backend: UpdateBackend, private val clock: (
     }
     fun automatic(value: Boolean) {if(state.value.loaded) preferences(state.value.preferences.copy(automatic=value))}
     fun later() {val tag=state.value.release?.tag ?: return;preferences(state.value.preferences.copy(dismissedTag=tag));mutable.update {it.copy(notice=false)}}
+    private fun automaticCheckDue(): Boolean {
+        val current = state.value
+        val lastAttempt = current.preferences.lastAttempt
+        val now = clock()
+        return !closed && foreground && current.loaded && current.preferences.automatic && operation?.isActive != true &&
+            (lastAttempt == 0L || now - lastAttempt >= 86_400_000L || lastAttempt > now + 300_000)
+    }
+
     fun foreground() {
         if(closed) return
         foreground=true
@@ -94,14 +102,14 @@ internal class UpdateController(val backend: UpdateBackend, private val clock: (
           try {
             if(backend.installationCancelled()) mutable.update {it.copy(stage=UpdateStage.CANCELLED)}
             backend.installationFailure()?.let {fail(it)}
-            val p=state.value.preferences;val now=clock()
-            if(foreground && state.value.loaded && p.automatic && operation?.isActive!=true &&
-                (p.lastAttempt==0L || now-p.lastAttempt>=86_400_000L || p.lastAttempt>now+300_000) && backend.automaticAllowed()) check(true)
+            if (automaticCheckDue() && backend.automaticAllowed()) check(automatic = true)
           } catch(e: CancellationException) {throw e} catch(e: UpdateException) {fail(e.failure)} catch(_: Exception) {fail(UpdateFailure.CONNECTION)}
         }
     }
     fun background() {foreground=false;if(state.value.stage in setOf(UpdateStage.CHECKING,UpdateStage.DOWNLOADING,UpdateStage.VERIFYING)) cancel()}
     fun check(automatic: Boolean = false) {
+        // The platform network check suspends. Consent, lifecycle and the last attempt can change during it.
+        if (automatic && !automaticCheckDue()) return
         if(closed || !state.value.loaded || operation?.isActive==true) return
         val ticket=++generation;val channel=state.value.preferences.channel
         preferences(state.value.preferences.copy(lastAttempt=clock(),lastResult=UpdateStage.CHECKING))

@@ -62,6 +62,7 @@ internal class AndroidLikeFileSystem(private val delegate: FileSystem) : FileSys
     }
     fun wrap(path: Path): Path = WrappedPath(path)
     private inner class WrappedPath(val real: Path) : Path by real {
+        override fun toFile() = real.toFile()
         override fun getFileSystem(): FileSystem = this@AndroidLikeFileSystem
         override fun resolve(other: String): Path = wrap(real.resolve(other))
         override fun resolve(other: Path): Path = wrap(real.resolve((other as WrappedPath).real))

@@ -149,7 +149,7 @@ class ApplicationInterfaceTest {
         val descriptions = PublicationDescriptions({ descriptionLoads++; synopsis }, dispatcher)
         val owner = ApplicationSources(listOf(SourceOption("Original fixtures",source,textReadingEnabled=true)),
             progress=progress, collections=collections, localImports=importer, appearance=settings, covers=if(artwork) covers else null, descriptions=descriptions, sessionDispatcher=dispatcher) {}
-        val app = owner.applicationSession()
+        val app = ApplicationSession(owner, scope.backgroundScope, dispatcher).also(owner::attach)
         var back: (() -> Unit)? = null
         var appAppearance: ReaderAppearance? = null
         var appearanceReports = 0
@@ -236,6 +236,26 @@ class ApplicationInterfaceTest {
             assertEquals(0,f.source.metadataCalls);assertEquals(0,f.source.acquisitions)
             f.click("Close");assertEquals(Destination.LIBRARY,f.app.destination.value)
             assertFalse(f.visible("Publication details"))
+        }
+    }
+    @Test fun libraryAndHistoryRenderDiskProgressWithAnEmptySessionCache() = runTest {
+        Fixture(this, width = 1280, height = 800).use { f ->
+            val book = f.source.books.first()
+            val historyOnly = PublicationSnapshot.from(f.source.books[3])
+            f.data.opened[historyOnly.id] = HistoryEntry(historyOnly, 4)
+            f.saved += ReadingProgress(ReadingProgressId(book.id, "text", PublicationFormat.TEXT),
+                ReadingLocator.Text(4, 10), .4, 1)
+            f.saved += ReadingProgress(ReadingProgressId(historyOnly.id, "text", PublicationFormat.TEXT),
+                ReadingLocator.Text(7, 10), .7, 1)
+            assertTrue(f.progress.recentProgress.value.isEmpty())
+            f.app.collections.refreshHistory()
+            f.nav(Destination.LIBRARY)
+            val cover = f.nodes().single { f.has(it, "Cover for ${book.title}") && isCover(it) }
+            assertEquals("40% read", cover.config[SemanticsProperties.StateDescription])
+            f.nav(Destination.HISTORY)
+            assertTrue(f.visible("70% read"))
+            assertTrue(f.progress.recentProgress.value.isEmpty())
+            assertEquals(0, f.source.acquisitions)
         }
     }
     @Test fun historyClearConfirmationKeepsLibraryAndProgress() = runTest {

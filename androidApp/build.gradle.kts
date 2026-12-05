@@ -15,8 +15,8 @@ android {
         applicationId = "org.infinilect.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.1-SNAPSHOT"
+        versionCode = 2
+        versionName = "0.1.0"
     }
     buildFeatures { compose = true }
     // Debug uses the upstream prebuilt path library unchanged; no native build/NDK.

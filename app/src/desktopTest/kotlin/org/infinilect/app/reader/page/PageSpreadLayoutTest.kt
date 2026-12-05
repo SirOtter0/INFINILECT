@@ -16,15 +16,19 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlinx.coroutines.*
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.infinilect.app.media.*
 import org.infinilect.core.*
 import kotlin.test.*
 
 /** Real paired native raster sampling, bitmap conversion and headless Compose layout. */
-@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class PageSpreadLayoutTest {
     private class Fixture(val width: Int = 640, val height: Int = 420, wide: Set<Int> = emptySet()) : AutoCloseable {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        private val scheduler = TestCoroutineScheduler()
+        private val dispatcher = StandardTestDispatcher(scheduler)
+        private val scope = CoroutineScope(SupervisorJob() + dispatcher)
         var failed: Int? = null
         var opening = -1
         var handles = 0
@@ -59,15 +63,27 @@ class PageSpreadLayoutTest {
                 return native.decodePage(bytes, mediaType, paired)
             }
         }
-        val reader = PageReaderController(doc, scope, decoder = decoder)
-        val scene = ImageComposeScene(width, height, Density(1f))
+        val reader = PageReaderController(doc, scope, decoder = decoder, decodeDispatcher = dispatcher)
+        val scene = ImageComposeScene(width, height, Density(1f), coroutineContext = dispatcher)
         var frame = 0L
         init {
             runBlocking { reader.initialize(null) }
-            scene.setContent { MaterialTheme { PageReader(reader, false, reader::close, "Back") } }
+            scene.setContent {
+                MaterialTheme {
+                    PageReader(reader, false, reader::close, "Back",
+                        bitmapConverter = { raster -> rasterImageBitmap(raster, dispatcher) })
+                }
+            }
             await(0)
         }
-        fun draw(n: Int = 4) { repeat(n) { scene.render(++frame * 16_666_667L).close() } }
+        fun draw(n: Int = 4) {
+            repeat(n) {
+                scheduler.advanceTimeBy(16)
+                scheduler.runCurrent()
+                scene.render(++frame * 16_666_667L).close()
+                scheduler.runCurrent()
+            }
+        }
         fun nodes(): List<SemanticsNode> = scene.semanticsOwners.flatMap { owner ->
             fun walk(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::walk)
             walk(owner.unmergedRootSemanticsNode)
@@ -77,9 +93,8 @@ class PageSpreadLayoutTest {
             repeat(200) {
                 draw()
                 if (reader.state.value.transition == null && reader.state.value.position.index == anchor && reader.spread().indices.all { artwork(it) != null }) return
-                Thread.sleep(5)
             }
-            fail("Spread $anchor must be fully presented")
+            fail("Spread $anchor must be fully presented, position=${reader.state.value.position.index}, frames=${reader.state.value.frames.mapValues { it.value::class.simpleName }}")
         }
         fun tap(fraction: Float) {
             val at = Offset(width * fraction, height / 2f)
@@ -105,7 +120,7 @@ class PageSpreadLayoutTest {
             scene.sendPointerEvent(PointerEventType.Release, n.boundsInRoot.center)
             repeat(30) { draw() } // retire the exiting Material popup before canvas events
         }
-        override fun close() { scene.close(); reader.close(); scope.cancel(); assertEquals(0, handles) }
+        override fun close() { scene.close(); reader.close(); scope.cancel(); scheduler.runCurrent(); assertEquals(0, handles) }
     }
     @Test fun settingsPairsPagesFitsBothHalvesAndShowsLogicalRangeInEitherDirection() {
         for (mode in listOf(PageReadingMode.PAGED_LTR, PageReadingMode.PAGED_RTL)) Fixture().use { f ->

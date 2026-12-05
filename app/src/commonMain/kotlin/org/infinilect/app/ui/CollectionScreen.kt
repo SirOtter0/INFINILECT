@@ -65,7 +65,17 @@ internal fun CollectionScreen(destination: Destination, application: Application
     val entries = remember(isLibrary, browserEntries, history.entries) {
         if (isLibrary) browserEntries.map { it.publication } else history.entries.map { it.publication }
     }
-    val progress = remember(progressRecords) { indexPublicationProgress(progressRecords) }
+    val savedProgress by if (isLibrary) {
+        browser.progressSummaries.collectAsState()
+    } else {
+        val ids = remember(history.entries) { history.entries.map { it.publication.id } }
+        produceState(emptyList<ReadingProgress>(), application, ids) {
+            value = application.historyProgress(ids)
+        }
+    }
+    val progress = remember(savedProgress, progressRecords) {
+        indexPublicationProgress(progressRecords + savedProgress)
+    }
     val loading = if (isLibrary) library.loading else history.loading
     val failed = if (isLibrary) library.failed else history.failed
     var detail by remember(destination) { mutableStateOf<PublicationSnapshot?>(null) }
