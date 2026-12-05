@@ -1,4 +1,6 @@
-# Roadmap
+# Engineering history
+
+These entries record earlier development milestones. See the [public roadmap](../ROADMAP.md) for current priorities and proposed work.
 
 ## Durable local-file workflow — Draft PR #19
 

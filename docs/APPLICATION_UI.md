@@ -108,8 +108,7 @@ Home now uses 8 dp vertical edge padding, 4 dp greeting/subtitle spacing, 16 dp
 section spacing and two-line titles on fixed 144×216 dp carousel covers. Existing
 fit artwork, gradient contrast, subtle progress and shared thumbnail leases remain.
 The toolbar uses a labeled 48 dp document/import icon, standard focus/keyboard
-activation and a Desktop hover tooltip. Branding still requires an official logo;
-the repository's launcher vector explicitly identifies itself as provisional.
+activation and a Desktop hover tooltip. The v0.1.0 launcher and Desktop window use the open-book identity shared with Android.
 
 ### Covers and contextual actions
 

@@ -1,0 +1,42 @@
+name: Bug report
+description: Report a reproducible problem with INFINILECT.
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Remove passwords, private keys, tokens, personal data and private documents. Use Security reporting for vulnerabilities.
+  - type: input
+    id: version
+    attributes:
+      label: INFINILECT version or commit
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and OS version
+      description: Include the device model or desktop architecture where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Share a short redacted excerpt and use synthetic sample files.
