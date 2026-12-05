@@ -23,6 +23,31 @@ Registrar versionName, versionCode, flags DEBUGGABLE y rutas. Copiar al PC base.
 Get-FileHash .\base.apk -Algorithm SHA256
 ~~~
 
+## Identidad oficial para verificar futuras APK
+
+El certificado de distribución Android tiene como titular CN=INFINILECT, clave RSA de 4096 bits y caducidad el 22 de noviembre de 2076. Su huella SHA-256 (certificado X.509 en DER) es:
+
+~~~text
+30:2F:FB:1D:4D:24:8F:07:01:CD:FE:86:65:27:50:64:52:DB:90:C3:DF:13:69:03:48:10:C3:60:45:A9:56:55
+~~~
+
+Con Android Build Tools, verificar primero la firma del archivo recibido y contrastar el certificado del firmante:
+
+~~~powershell
+$expected = '302FFB1D4D248F0701CDFE866527506452DB90C3DF1369034810C36045A95655'
+$result = & "$bt/apksigner.bat" verify --verbose --print-certs $apk
+if ($LASTEXITCODE) { throw 'Firma APK inválida' }
+$result
+$digests = @($result | ForEach-Object {
+    if ($_ -match '^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$') {
+        $Matches[1].Replace(':','').ToUpperInvariant()
+    }
+})
+if ($digests.Count -ne 1 -or $digests[0] -ne $expected) { throw 'Firmante inesperado' }
+~~~
+
+Asignar $apk al archivo recibido y $bt a las Build Tools. Confirmar v2 y v3 para las APK de esta distribución y revisar paquete y versión antes de instalar. Esta referencia identifica al firmante actual. Cualquier rotación futura exige comprobar el linaje autorizado. El hash SHA-256 de la APK completa se comprueba por separado.
+
 ## Firma fuera del repositorio
 
 El custodio debe disponer ya de la clave autorizada. Mantener el almacén, las copias de trabajo y el resultado firmado fuera del repositorio. Usar una sesión local interactiva sin transcripción ni registro de secretos. No incluir contraseñas en órdenes, variables ni archivos de configuración. Trabajar con nombres nuevos y preservar el original.
