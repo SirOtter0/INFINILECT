@@ -179,6 +179,24 @@ class ApplicationSessionTest {
         session.back();advanceUntilIdle();assertEquals(Destination.HOME,session.destination.value)
         assertEquals(0,writes);finish(session,owner)
     }
+    @Test fun homeStillOffersAPublicationInProgressAfterManyOthersWereOpenedAndTheApplicationRestarts()=runTest {
+        val source=Source();val fake=FakeCollections();val reading=PublicationSnapshot.from(source.publication)
+        fake.opened[reading.id]=HistoryEntry(reading,1)
+        // Opened later without moving from their first page, so none has a saved position.
+        for(i in 2..13) PublicationSnapshot(PublicationId(reading.id.sourceId,"later-$i"),"Later $i",PublicationType.BOOK).let{fake.opened[it.id]=HistoryEntry(it,i.toLong())}
+        val position=ReadingProgress(ReadingProgressId(reading.id,"text",PublicationFormat.TEXT),ReadingLocator.Text(6,10),.6,1)
+        val progress=ProgressPersistence(object:ReadingProgressStore,org.infinilect.app.progress.PublicationProgressLookup {
+            override suspend fun get(id:ReadingProgressId)=position.takeIf{it.id==id}
+            override suspend fun save(progress:ReadingProgress)=true
+            override suspend fun remove(id:ReadingProgressId)=true
+            override suspend fun recentPublications(ids:List<PublicationId>)=librarySummaries(ids.take(8))
+            override suspend fun librarySummaries(ids:List<PublicationId>)=listOf(position).filter{it.id.publicationId in ids}
+        },StandardTestDispatcher(testScheduler))
+        val owner=owner(source,fake,progress);val session=ApplicationSession(owner,this,StandardTestDispatcher(testScheduler)){20L}
+        advanceUntilIdle();assertEquals(13,session.collections.history.value.entries.size)
+        assertEquals(listOf(reading.id),org.infinilect.app.ui.homeContinue(session.collections.history.value.entries,session.homeProgress.value).map{it.id})
+        finish(session,owner)
+    }
     @Test fun leavingHomeRetiresLateSummaryAndNoLookupRunsWhileReaderOwnsPublication()=runTest {
         val source=Source();val fake=FakeCollections();val snapshot=PublicationSnapshot.from(source.publication)
         fake.opened[snapshot.id]=HistoryEntry(snapshot,1)

@@ -52,8 +52,9 @@ use the whole remaining width; History and Settings are left aligned within 880 
 Library uses adaptive portrait-cover columns; History remains a compact single-column list. Font scaling and short windows
 keep content scrollable. Search retains its independently bounded header and lazy
 result viewport; import feedback can use at most half the available content height.
-Alt+1/2/3/4/5 select Home/Library/History/Search/Settings on Desktop; Tab/Enter activate
-normal controls and Escape dismisses details. Android Back dismisses the platform
+Alt+1/2/3/4/5 select Home/Library/History/Search/Settings on Desktop, also after the
+focused control leaves the screen; Tab/Enter activate normal controls and Escape
+dismisses details. Android Back dismisses the platform
 dialog first, cancels an active import, returns from a reader to its origin, or
 returns a secondary destination to Home. Root Back retains system exit behavior.
 
@@ -263,7 +264,8 @@ do not become a new durable position owner.
 
 Home has a vertically scrolling greeting, **Continue reading** from actual History
 and saved progress, and **Recently added** from real Library insertion timestamps.
-Each section shows at most eight distinct full publication identities. Covers use
+Each section shows at most eight distinct full publication identities. Works opened
+without a saved position never take one of the Continue reading places. Covers use
 the existing shared pipeline; Continue opens/resumes directly, Recently added opens
 details. Links lead to full History/Library. No fake dates, EPUB pages, genres or
 recommendations are generated. Empty Home explains local import and provides an
