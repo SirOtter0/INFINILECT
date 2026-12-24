@@ -12,8 +12,14 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import javax.imageio.ImageIO
 import androidx.compose.ui.window.application
+import org.infinilect.app.reader.pdf.isPdfWorker
+import org.infinilect.app.reader.pdf.runPdfWorker
 
-fun main() = application {
+fun main(arguments: Array<String>) {
+    if (isPdfWorker(arguments)) runPdfWorker() else runApplication()
+}
+
+private fun runApplication() = application {
     val sources = remember { createApplicationSources() }
     val picker = remember { org.infinilect.app.imports.DesktopLocalFilePicker() }
     DisposableEffect(sources) { onDispose { sources.close() } }

@@ -71,7 +71,8 @@ class PdfException(val failure: PdfFailure) : Exception(failure.userMessage)
 /** Owned document. Adapters serialize operations and own all descriptors/pages/engine state.
  * renderPage produces one caller-owned raster fitting inside the requested bounded size.
  * close is idempotent and retires the document immediately; native cleanup may wait for
- * an already running operation. There is no claim of interruptible parsing/rendering. */
+ * an already running operation. Adapters that can stop their work do so on cancellation and
+ * close; callers cannot rely on it. */
 interface PdfDocument {
     val progressId: ReadingProgressId
     val pages: List<PdfPageGeometry>

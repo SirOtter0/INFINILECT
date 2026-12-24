@@ -24,8 +24,8 @@ Android requires Android 8.0 (API 26) or later. Once a signed Android APK and Wi
 ## Known issues and limits
 
 - On the tested Android build, a Wikisource work can stay under **Pending verification** on the first search in **Readable**. Submit the same search again or open its details and choose **Check EPUB**. The C55 symptom remains open. The automated timeout fix in PR #39 addressed a separate, reproducible cause. [Issue #40](https://github.com/SirOtter0/INFINILECT/issues/40)
-- The Desktop library grid had an intermittent Compose RectList failure during Windows testing. It did not recur in later full runs and its cause remains open.
-- EPUB and PDF compatibility is bounded. PDF processing is in-process, and a large file can take longer to render. [EPUB limits](../EPUB_READER.md) · [PDF limits](../PDF_READER.md)
+- EPUB and PDF compatibility is bounded. On Desktop, PDFs are processed in a separate process limited to 1 GB of memory and two minutes per page, so a damaged or hostile file fails without closing the application. On Android, processing is in-process. A large file can take longer to render. [EPUB limits](../EPUB_READER.md) · [PDF limits](../PDF_READER.md)
+- On Windows, the portable application does not start from a folder whose path has characters outside the system language, such as Chinese characters on a Western European system. Extract it to another folder.
 
 Report bugs with the version, platform and steps to reproduce. Use the private channel for vulnerabilities. [Bug reports](https://github.com/SirOtter0/INFINILECT/issues/new/choose) · [Security reporting](../../SECURITY.md)
 

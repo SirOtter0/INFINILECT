@@ -34,7 +34,8 @@ Explicit source/page/geometry/raster limits bound owned inputs and outputs, not
 all parser working memory or CPU. Synchronous operations have no promised hard
 deadline. Close can await abandoned native/parser work asynchronously. Future
 process isolation is required for enforceable kill/time/memory budgets, and can
-replace adapters without changing PdfReader. It is deliberately deferred here.
+replace adapters without changing PdfReader. It is deliberately deferred here;
+[ADR 0025](0025-isolated-desktop-pdf-process.md) adds it on Desktop.
 
 No password UI, search/OCR/reflow, thumbnails/tiling, forms/actions/scripts,
 embedded-file extraction, external acquisition, annotations/signatures or export.

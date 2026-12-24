@@ -6,7 +6,7 @@ The v0.1.0 feature freeze leaves physical acceptance and release readiness as th
 
 - Import and read supported TXT, EPUB, CBZ and PDF files. Resume with local reading positions and organize a local library.
 - Search a small set of catalogs. Wikisource already checks discovery candidates, validates supported EPUB exports and offers an explicit check when needed. Gutenberg already uses an integrated OPDS2 source for catalog search and metadata saves.
-- Download eligible resources for offline reading. Current PDF engines use bounded in-process adapters.
+- Download eligible resources for offline reading. PDF processing is bounded and, on Desktop, runs in a separate process.
 
 ## Planned investigations
 
@@ -15,7 +15,7 @@ The v0.1.0 feature freeze leaves physical acceptance and release readiness as th
 | Release readiness | Complete physical Android, Windows and Linux acceptance and verify the signed Android artifact. | Device access, signing verification and evidence from the acceptance checklist. |
 | High | Improve Wikisource detection of readable works. | Reproduce and track issue #40, then test rights rules and export quality across Spanish, Catalan and English editions. Medium to high. |
 | Follow-up | Expand content sources after evaluating rights, terms and acquisition paths. | A supported provider interface, attribution and real eligible samples. Provider-specific complexity. |
-| Follow-up | Evaluate process isolation for PDF parsing and rendering. | Platform support, memory and startup costs, cancellation and ownership of data between processes. High. |
+| Follow-up | Evaluate process isolation for PDF parsing and rendering on Android. | An isolated service, memory and startup costs, and tests on physical devices. High. |
 
 ## Ideas for evaluation
 

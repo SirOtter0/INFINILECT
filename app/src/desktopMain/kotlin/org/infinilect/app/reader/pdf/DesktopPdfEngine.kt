@@ -16,8 +16,8 @@ import org.apache.pdfbox.contentstream.operator.Operator
 import org.infinilect.core.*
 
 /** File-backed buffered random access, strict parsing, no mapping or full-source byte array.
- * All PDFBox/Java2D state lives here and is used under FilePdfPreparer's IO gate. */
-internal actual fun platformPdfEngine(): PdfEngine = PdfEngine { path -> DesktopPdfEngineDocument(path) }
+ * All PDFBox/Java2D state lives here. The application only runs it inside [PdfWorker]. */
+internal fun pdfBoxEngine(): PdfEngine = PdfEngine { path -> DesktopPdfEngineDocument(path) }
 
 private class DesktopPdfEngineDocument(path: Path) : PdfEngineDocument {
     private val document: PDDocument

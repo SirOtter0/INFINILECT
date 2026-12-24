@@ -47,8 +47,9 @@ fonts and platform font differences remain graphical acceptance concerns.
 One shared third-party engine was rejected for this slice: it adds Android/native
 packaging and licensing obligations without improving the owned boundary. The
 platform pair minimizes new dependencies and permits either adapter to be replaced.
-Process isolation can replace adapters without changing PdfReader; no service,
-IPC, subprocess or worker JVM is implemented here.
+On Desktop the PDFBox adapter runs in a child process per open document, behind the
+same engine seam ([ADR 0025](adr/0025-isolated-desktop-pdf-process.md)). Android runs
+PdfRenderer inside the application.
 
 ## Enforced budgets and ownership
 
@@ -65,14 +66,17 @@ IPC, subprocess or worker JVM is implemented here.
 | Image-mask inspection on Desktop | depth 16; 32 dictionaries; 16 filters per image |
 | Declared Desktop source image geometry | Maximum side 16,384 px and 25,000,000 pixels per image, including inspected inline images and masks. Image XObjects up to 36,000,000 pixels are accepted when the dictionary declares at most 8 bits, DeviceGray, DeviceRGB or a one- or three-component ICC color space (DeviceGray only for masks), at most one of Flate, LZW, CCITT or DCT, and no color key. This admits A4 and Letter scans at 600 dpi. It limits declared geometry, not decompressed bytes or memory |
 | Desktop resource codec preflight | depth 16; 1,024 resource dictionaries; 4,096 entries |
+| Desktop PDF process | 1 GiB Java heap; 120 seconds to open and 120 seconds per render; ended one second after cancellation if still busy |
 
 Output products use Long arithmetic and validate before adapter allocation.
 Adapters may allocate additional bounded image/copy buffers; **4 MiB is the owned
 raster budget, not a total process-memory cap**. PDFBox renderer caches, decoded
 images/fonts, compressed streams, transparency groups and Android native parsing
-can use more memory. Large/recursive content, image/decompression bombs and parser
-vulnerabilities can still exhaust CPU/memory or compromise/crash the process.
-These limits do not make hostile PDF parsing safe by themselves.
+can use more memory. On Desktop, large/recursive content and image/decompression bombs
+exhaust or stall only the child process, and the page reports LIMIT. On Android they can
+still exhaust CPU/memory or crash the application. The child process is not a sandbox: a
+parser vulnerability would run with the user's permissions on either platform. These
+limits do not make hostile PDF parsing safe by themselves.
 
 The loader is completely consumed, including PR #19's EOF SHA-256 verification,
 before an engine opens the spool. Import publication still uses the existing
@@ -94,14 +98,15 @@ MALFORMED/unsupported failure when an engine cannot classify it precisely.
 
 ## Cancellation and progress
 
-Synchronous PDF parsing/rendering has no reliable interruptible deadline. It is
-off the UI thread and serialized. No coroutine timeout claims to terminate it.
+PDF parsing/rendering is synchronous, off the UI thread and serialized. On Desktop,
+cancellation, closing or a missed deadline ends the child process, so the work really
+stops. Android has no reliable interruptible deadline and no coroutine timeout claims
+to terminate it.
 Back cancels requests and invalidates their generation; a result produced after
 cancellation or at a coroutine return boundary closes instead of reaching UI.
 Close retires a document immediately and schedules cleanup behind running engine
-work. A permanently blocked operation can delay all PDF work and shutdown cleanup;
-future process isolation is needed for enforceable deadlines and working-memory
-budgets. Existing acquisition/catalog deadlines are cooperative, including the
+work. On Android a permanently blocked operation can delay all PDF work and shutdown
+cleanup; isolation there needs a separate service. Existing acquisition/catalog deadlines are cooperative, including the
 120-second import-copy deadline; they do not terminate a stuck provider/kernel call.
 
 PR #24's regression follow-up fixes a preparer cleanup race that predates its
@@ -146,7 +151,7 @@ action execution, embedded-file extraction/execution or external resource acquis
 Links are not interactive. Existing static appearances may differ between engines;
 Android API 26 has no annotation-filter API matching Desktop's filter.
 
-Deferred: process isolation and enforceable CPU/memory deadlines; password UI;
+Deferred: process isolation and enforceable CPU/memory deadlines on Android; password UI;
 remote PDF acquisition; text selection/search/OCR/reflow; outlines/TOC; thumbnails;
 zoom/tiling; forms, annotations/editing, signatures, printing/export; extra codecs;
 import deletion/orphan management. This does not resolve the existing niri/Wayland

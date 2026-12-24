@@ -26,7 +26,7 @@ La distribución Windows está en desktopApp/build/compose/binaries/main/app/des
 
 INFINILECT 0.1.0 reúne la biblioteca local, el historial y la lectura de EPUB, PDF, TXT y CBZ. Esta revisión prepara la validación de persistencia, lectura sin conexión y compatibilidad de actualización antes de distribuir la versión.
 
-El primer renderizado de PDF en frío alcanzó 42,87 s en Windows Server durante la auditoría. Falta medirlo en el hardware objetivo. Sigue abierto un fallo intermitente RectList durante la colocación de la cuadrícula. En Windows sin permiso para crear enlaces simbólicos, 31 pruebas locales fallan al preparar sus fixtures. Las pruebas de enlaces pasan en los dos sistemas de CI de referencia.
+El primer renderizado de PDF en frío alcanzó 42,87 s en Windows Server durante la auditoría. Falta medirlo en el hardware objetivo. El fallo intermitente RectList de la cuadrícula se debía a que las pruebas dibujaban fuera del hilo de interfaz; está corregido en las pruebas y no afecta a la aplicación de escritorio. En Windows sin permiso para crear enlaces simbólicos, 31 pruebas locales fallan al preparar sus fixtures. Las pruebas de enlaces pasan en los dos sistemas de CI de referencia.
 
 La autorización para publicar requiere aceptación física documentada y decisión posterior del responsable. [Firma y actualización](ANDROID_SIGNING_AND_UPGRADE_TEST.md) · [Aceptación física](PHYSICAL_ACCEPTANCE_CHECKLIST.md)
 

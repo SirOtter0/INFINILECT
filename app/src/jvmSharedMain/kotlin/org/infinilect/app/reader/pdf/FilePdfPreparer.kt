@@ -22,7 +22,11 @@ internal fun <T> pdfOwnerSnapshot(owners: Collection<T>): List<T> = buildList {
 }
 
 /** Infrastructure-only synchronous seam, also used for ownership/cancellation host tests. */
-internal fun interface PdfEngine { fun open(path: Path): PdfEngineDocument }
+internal fun interface PdfEngine {
+    fun open(path: Path): PdfEngineDocument
+    /** Whether interrupting the calling thread stops an open or a render in bounded time. */
+    val interruptible: Boolean get() = false
+}
 internal interface PdfEngineDocument {
     val pages: List<PdfPageGeometry>
     fun render(index: Int, size: PdfRenderSize): PdfRaster
@@ -30,7 +34,8 @@ internal interface PdfEngineDocument {
 }
 internal expect fun platformPdfEngine(): PdfEngine
 
-// Also bounds overlapping abandoned operations across reader replacement. Never a timeout.
+// Also bounds overlapping abandoned operations across reader replacement. Never a timeout:
+// an engine that can stop its work owns its deadlines and answers to interruption.
 private val pdfEngineLock = Mutex()
 
 /** Fully reads the loader (including EOF integrity checks) before any parser sees a file.
@@ -90,11 +95,14 @@ internal class FilePdfPreparer(
                             if (total == 0L || expected != null && total != expected) throw PdfException(PdfFailure.TRANSFER)
                         } finally { content.close() }
                         ensureOpen()
-                        native = engine.open(temporary!!)
-                        PdfLimits.pageCount(native.pages.size)
-                        native.pages.forEach { PdfLimits.geometry(it.widthPoints,it.heightPoints) }
+                        // Assigned inside: cancellation at the return boundary would discard the value.
+                        val open = { native = engine.open(temporary!!) }
+                        if (engine.interruptible) runInterruptible(block = open) else open()
+                        val opened = checkNotNull(native)
+                        PdfLimits.pageCount(opened.pages.size)
+                        opened.pages.forEach { PdfLimits.geometry(it.widthPoints,it.heightPoints) }
                         ensureOpen()
-                        val document = OwnedDocument(native,temporary!!,ReadingProgressId(publication.id,resource.key,PublicationFormat.PDF))
+                        val document = OwnedDocument(opened,temporary!!,ReadingProgressId(publication.id,resource.key,PublicationFormat.PDF))
                         acquired = document
                         documents.add(document)
                         native = null; temporary = null
@@ -158,6 +166,7 @@ internal class FilePdfPreparer(
     ) : PdfDocument {
         override val pages = native.pages.toList()
         private val retired = AtomicBoolean()
+        @Volatile private var rendering: Job? = null
         override suspend fun renderPage(pageIndex: Int, size: PdfRenderSize): PdfRaster {
             if (pageIndex !in pages.indices) throw PdfException(PdfFailure.PAGE_INDEX)
             PdfLimits.output(size.width,size.height)
@@ -166,10 +175,16 @@ internal class FilePdfPreparer(
                 return withContext(io) { pdfEngineLock.withLock {
                     currentCoroutineContext().ensureActive()
                     if (closed.get() || retired.get()) throw PdfException(PdfFailure.CLOSED)
-                    val raster = native.render(pageIndex,size)
-                    acquired = raster
+                    val render = { acquired = native.render(pageIndex,size) }
+                    if (engine.interruptible) coroutineScope {
+                        // A separate job, so closing the document stops it and the caller still gets CLOSED.
+                        val job = launch(start = CoroutineStart.LAZY) { runInterruptible(block = render) }
+                        rendering = job
+                        try { if (retired.get()) job.cancel(); job.join() } finally { rendering = null }
+                    } else render()
                     currentCoroutineContext().ensureActive()
                     if (closed.get() || retired.get()) throw PdfException(PdfFailure.CLOSED)
+                    val raster = checkNotNull(acquired)
                     if (raster.size.width > size.width || raster.size.height > size.height) throw PdfException(PdfFailure.RENDER)
                     raster
                 } }
@@ -185,6 +200,7 @@ internal class FilePdfPreparer(
         }
         override fun close() {
             if (!retired.compareAndSet(false,true)) return
+            rendering?.cancel()
             cleanup.launch { pdfEngineLock.withLock {
                 try { native.close() } catch (_: Exception) { /* Retired; never deliver more work. */ }
                 finally {
