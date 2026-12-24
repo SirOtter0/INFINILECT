@@ -130,7 +130,7 @@ internal fun PageReader(reader: PageReaderController, saveFailed: Boolean, onBac
     }
 }
 
-internal val COMIC_BACKGROUND = Color(0xFF080C0C)
+internal val COMIC_BACKGROUND = Color.Black
 internal fun fitLabel(fit: PageFit) = when (fit) { PageFit.SCREEN -> "Fit screen"; PageFit.WIDTH -> "Fit width"; PageFit.HEIGHT -> "Fit height" }
 
 internal fun modeLabel(mode: PageReadingMode) = when (mode) {

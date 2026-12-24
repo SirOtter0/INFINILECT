@@ -27,26 +27,28 @@ and recommendation backends belong to PR #29.
 
 ## Shared visual language
 
-One form recurs at three scales: two pages leaning into a fold, the geometry of the
-launcher icon. It is the mark beside the wordmark; `ReadingPlace` stretches it into a
-progress measure whose fold sits at the saved place; and `foldedPages` repeats it down
-the cover of a publication without artwork. Saffron means only "you are here": it never
-colours an action, a selection or decoration, and the percentage is always also text or
-accessible state. `ReadingPanel` is the single emphatic surface, slate in both themes,
-reserved for the publication in hand or, in an empty Library, the first import.
+The interface is a neutral wall for covers; the [design plan](COVER_FIRST_DESIGN.md)
+gives the reasons and the named colours. The publication in hand lights a full-width
+`CoverStage` on Home and in details. `coverLight` averages the thumbnail that is already
+in memory into 6×9 cells, off the UI thread and without a new decode, request or cache
+entry, and limits their luminance so that white text keeps at least 4.5:1 over any
+artwork. Magenta marks actions and selection. Yellow means only "you are here"; the
+percentage is always also text or accessible state.
 
-Titles and headings use the bundled Ibarra Real Nova; controls, metadata and body text
-keep the platform typeface, which also covers scripts Ibarra lacks. The font is a local
-resource, never a download.
+Titles, headings and the wordmark use the bundled Sofia Sans Condensed ExtraBold.
+Controls, metadata and body text keep the platform typeface, which also covers scripts
+Sofia lacks. Ibarra Real Nova only letters the covers generated for books. Both fonts are
+local resources, never downloads.
 
 `app.ui` supplies two restrained, high-contrast palettes,
-8/16/24 dp spacing, rounded surfaces, labeled navigation, publication cards,
-feedback cards and metadata/settings presentation. Standard buttons retain
+8/16/24 dp spacing, labeled navigation, covers with captions, feedback cards and plain
+metadata/settings sections. Standard buttons retain
 keyboard activation and at least 48 dp targets. Navigation combines original outline icons with concise accessible labels. There are no new dependencies,
 network fonts, cover downloads or custom rendering systems. The bounded local thumbnail cache is described below.
 
 Below 840 dp window width, destinations use bottom navigation. Wider windows use
-a 176 dp labeled side rail. Content is centered within a 1120 dp maximum width;
+a slim 96 dp labeled side rail that grows with the font scale. Home, Library and Search
+use the whole remaining width; History and Settings are left aligned within 880 dp.
 Library uses adaptive portrait-cover columns; History remains a compact single-column list. Font scaling and short windows
 keep content scrollable. Search retains its independently bounded header and lazy
 result viewport; import feedback can use at most half the available content height.
@@ -107,7 +109,7 @@ Supplementary OPF inspection of the five user-supplied books found a description
 only in Analects; the other four legitimately have no `dc:description`. Books are
 not redistributed or committed.
 
-Details uses a full-width page below **600 dp**, otherwise a centered **600 dp**
+Details uses a full-width page below **600 dp**, otherwise a centered **720 dp**
 maximum dialog. The Close control stays fixed; all content/actions/rights notices
 scroll within safe viewport insets. Long titles/authors wrap. A **600-unit excerpt**
 and Read more/Show less preserve paragraph breaks and Unicode. No synopsis means
@@ -117,26 +119,28 @@ reader open/resume path. Back/Escape dismisses without acquiring bytes or saving
 progress. Cover artwork has no invented action.
 
 Home now uses 8 dp vertical edge padding, 4 dp greeting/subtitle spacing, 16 dp
-section spacing and two-line titles on fixed 144×216 dp carousel covers. Existing
-fit artwork, gradient contrast, subtle progress and shared thumbnail leases remain.
-The toolbar uses a labeled 48 dp document/import icon, standard focus/keyboard
-activation and a Desktop hover tooltip. The v0.1.0 launcher and Desktop window use the open-book identity shared with Android.
+section spacing and two-line captions below fixed 144×216 dp carousel covers. Existing
+fit artwork, subtle progress and shared thumbnail leases remain. The import control is a
+page with a turned corner and a plus sign: with its text in wide windows, and as a 48 dp
+icon with a hover tooltip otherwise. Focus and keyboard activation are the standard ones.
+The v0.1.0 launcher and Desktop window keep the open-book identity shared with Android.
 
 ### Covers and contextual actions
 
-A publication without artwork gets a cloth colour and a fold position derived from its
-identity, with its title and author lettered on the cover. That lettering is artwork: it
+A publication without artwork gets a cover printed in two inks, with its title and author
+lettered on it: halftone dots for comics, engraved lines for books and documents. The
+ground (four), second ink (three for each ground) and focus derive from its identity. That lettering is artwork: it
 has a fixed size and is silent for accessibility, because the tile always carries the
-real, scalable title. On Home the most recent publication leads its row as a wider panel
-with title, author, position and progress; the rest remain 144×216 dp covers. Favourite,
+real, scalable title. On Home the most recent publication leads the stage with a larger
+cover, title, author, position and progress; the rest remain 144×216 dp covers. Favourite,
 completed and offline badges sit at the lower corners, and only selection uses the upper
 one, so a completed publication cannot be mistaken for a selected one.
 
 Library uses two columns at ordinary phone widths (320–559 dp), one below 320 dp,
-and a growing column count above that, within the existing 1120 dp content cap.
+and a growing column count above that, across the available width.
 Portrait tiles are 2:3; artwork uses aspect-preserving **Fit**, without cropping or
-stretching. Titles sit on a dark bottom gradient. Unknown progress stays absent.
-History uses compact rows with 48×72 dp thumbnails, available title/author, and
+stretching. Titles sit below the artwork. Unknown progress stays absent.
+History uses compact rows with 64×96 dp thumbnails, available title/author, and
 known semantic page/progress information. A saved page locator displays its actual
 1-based page index without inventing a total. EPUB locators have no stored chapter
 label/ordinal, so element/window paths never become fabricated chapter/page numbers.
@@ -220,8 +224,11 @@ work; identity checks discard invalidated/obsolete results. App close cancels an
 joins work, clears artwork references before releasing the private import owner.
 Local SHA-based identities naturally separate changed payloads/publications.
 
-Native decoding uses power-of-two source subsampling before pixel materialization,
-within **192×288 / 55,296 pixels per thumbnail**. Maximum cache-held RGBA artwork is
+Android decoding uses power-of-two source subsampling before pixel materialization.
+Desktop decodes the source once, already bounded to 1,048,576 pixels, and averages it, so
+that fine line art and lettering stay legible; portrait artwork uses the whole budget (an
+800×1200 cover becomes 192×288 instead of 100×150). That transient source is released
+before the next job. Both stay within **192×288 / 55,296 pixels per thumbnail**. Maximum cache-held RGBA artwork is
 **5,308,416 bytes (~5.06 MiB)**. This is retained bitmap payload, not total process
 heap/native memory: the one in-flight job also owns ≤2 MiB encoded image bytes,
 small bounded ZIP/OPF metadata, a transient raster and conversion/native buffers.
@@ -303,9 +310,9 @@ leave Library, History, reader preferences and semantic reading positions untouc
 
 Android draws the current opaque application background behind transparent system
 bars before consuming safe drawing/IME insets. Icon contrast follows the resolved
-appearance. EPUB's existing reader override takes precedence and clears on exit;
-the other readers retain their original light surface/override. System follows
-OS appearance; explicit Light/Dark affect only application screens. Navigation-bar
+appearance. EPUB's existing reader override takes precedence and clears on exit; comic
+controls, plain text and PDF follow the application appearance. Comic pages always lie on
+black, and a PDF page keeps its own white. System follows OS appearance. Navigation-bar
 contrast enforcement is disabled on API 29+ because the opaque backdrop supplies
 contrast. OEM behavior, gesture and three-button navigation require physical tests.
 

@@ -94,6 +94,13 @@ class PublicationCoversTest {
         assertTrue((0..100).map { coverPaletteIndex(id(it)) }.toSet().size == 4)
         assertEquals(coverInks.size, 4)
     }
+    @Test fun printedCoversOfOneGroundStillUseEverySecondInkButNeverTheirOwn() {
+        val seeds=(0..200).map { coverSeed(id(it)) }
+        for ((ground,group) in seeds.groupBy { it%coverInks.size }) {
+            val second=group.map(::coverSecondInk).toSet()
+            assertEquals(coverInks.size-1,second.size); assertFalse(coverInks[ground].line in second)
+        }
+    }
     @Test fun foldedPagesVaryBetweenConsecutivePublicationsAndStayInsideTheCover() {
         val folds=(0..100).map { coverFold(coverSeed(id(it))) }
         assertEquals(5, folds.toSet().size); assertTrue(folds.all { it > .2f && it < .8f })

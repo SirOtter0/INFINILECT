@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -37,6 +38,12 @@ internal fun LibrarySort.label() = when(this) {
     LibrarySort.AUTHOR -> UiText.LIB_AUTHOR
     LibrarySort.PROGRESS -> UiText.LIB_PROGRESS
 }
+
+/** Filled and borderless at rest; focus draws the whole outline in the action colour. */
+@Composable
+internal fun searchFieldColors() = TextFieldDefaults.outlinedTextFieldColors(
+    backgroundColor = MaterialTheme.colors.onSurface.copy(alpha = .07f), unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+    placeholderColor = MaterialTheme.colors.onSurface.copy(alpha = .75f), unfocusedLabelColor = MaterialTheme.colors.onSurface.copy(alpha = .75f))
 
 /** Bounded viewport with separate fixed actions; safe insets, IME and large text supported. */
 @Composable
@@ -87,30 +94,43 @@ internal fun LibraryTools(browser: LibraryBrowser, tags: List<LibraryTag>, contr
     var sort by remember { mutableStateOf(false) }
     var manage by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val actions: @Composable () -> Unit = {
+        LibraryIconButton(strings[UiText.LIB_FILTERS],LibraryGlyph.FILTER,active=query.filtered,
+            modifier=Modifier.semantics { stateDescription=strings[if(query.filtered) UiText.LIB_FILTERS_ACTIVE else UiText.LIB_ALL_STATES] }) { filters=true }
+        LibraryIconButton(strings[UiText.LIB_SORT],LibraryGlyph.SORT) {sort=true}
+        Box {
+            LibraryIconButton(strings[UiText.LIB_MORE],LibraryGlyph.MORE) {menu=true}
+            DropdownMenu(menu,{menu=false}) {
+                DropdownMenuItem({menu=false;manage=true}) {Text(strings[UiText.LIB_MANAGE_TAGS])}
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // With room to spare, one row holds the search and its tools, and the covers start higher.
+    val oneRow = maxWidth >= 600.dp
     Column(Modifier.fillMaxWidth()) {
-        OutlinedTextField(query.text, { browser.change(query.copy(text = it)) }, Modifier.fillMaxWidth().semantics { contentDescription = strings[UiText.LIB_SEARCH] },
-            placeholder = { Text(strings[UiText.LIB_SEARCH_HINT],style=MaterialTheme.typography.body2) }, singleLine = true, shape=MaterialTheme.shapes.medium,
-            leadingIcon = { DestinationIcon(Destination.SEARCH, MaterialTheme.colors.onSurface) },
-            trailingIcon = { if(query.text.isNotEmpty()) LibraryIconButton(strings[UiText.LIB_CLEAR_SEARCH],LibraryGlyph.CLOSE) { browser.change(query.copy(text = "")) } })
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            OutlinedTextField(query.text, { browser.change(query.copy(text = it)) }, Modifier.weight(1f,fill=!oneRow).widthIn(max=if(oneRow) 560.dp else Dp.Unspecified).fillMaxWidth().semantics { contentDescription = strings[UiText.LIB_SEARCH] },
+                placeholder = { Text(strings[UiText.LIB_SEARCH_HINT],style=MaterialTheme.typography.body2) }, singleLine = true, shape=MaterialTheme.shapes.medium, colors=searchFieldColors(),
+                leadingIcon = { DestinationIcon(Destination.SEARCH, MaterialTheme.colors.onSurface) },
+                trailingIcon = { if(query.text.isNotEmpty()) LibraryIconButton(strings[UiText.LIB_CLEAR_SEARCH],LibraryGlyph.CLOSE) { browser.change(query.copy(text = "")) } })
+            if(oneRow) { Spacer(Modifier.width(8.dp)); actions() }
+        }
+        Row(verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             LibraryChip(strings[UiText.LIB_ALL],!query.filtered) { browser.resetFilters() }
             LibraryChip(strings[UiText.LIB_READING],query.state==LibraryReadingState.READING) { browser.change(query.copy(state=if(query.state==LibraryReadingState.READING) null else LibraryReadingState.READING)) }
             LibraryChip(strings[UiText.LIB_COMPLETED],query.state==LibraryReadingState.COMPLETED) { browser.change(query.copy(state=if(query.state==LibraryReadingState.COMPLETED) null else LibraryReadingState.COMPLETED)) }
             LibraryChip(strings[UiText.LIB_FAVORITES],query.favorites) { browser.change(query.copy(favorites=!query.favorites)) }
             LibraryChip(strings[UiText.DL_FILTER],query.downloaded) {browser.change(query.copy(downloaded=!query.downloaded))}
         }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Text(strings.quantity(UiPlural.PUBLICATIONS,count),Modifier.weight(1f),style=MaterialTheme.typography.caption)
-            LibraryIconButton(strings[UiText.LIB_FILTERS],LibraryGlyph.FILTER,active=query.filtered,
-                modifier=Modifier.semantics { stateDescription=strings[if(query.filtered) UiText.LIB_FILTERS_ACTIVE else UiText.LIB_ALL_STATES] }) { filters=true }
-            LibraryIconButton(strings[UiText.LIB_SORT],LibraryGlyph.SORT) {sort=true}
-            Box {
-                LibraryIconButton(strings[UiText.LIB_MORE],LibraryGlyph.MORE) {menu=true}
-                DropdownMenu(menu,{menu=false}) {
-                    DropdownMenuItem({menu=false;manage=true}) {Text(strings[UiText.LIB_MANAGE_TAGS])}
-                }
-            }
+        if(oneRow) Text(strings.quantity(UiPlural.PUBLICATIONS,count),Modifier.padding(start=12.dp),style=MaterialTheme.typography.caption)
         }
+        if(!oneRow) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Text(strings.quantity(UiPlural.PUBLICATIONS,count),Modifier.weight(1f),style=MaterialTheme.typography.caption)
+            actions()
+        }
+    }
     }
     if (filters) LibraryPanel(strings[UiText.LIB_FILTERS], { filters = false }, actions = {
         TextButton(browser::resetFilters,Modifier.heightIn(min=48.dp)) { Text(strings[UiText.LIB_RESET_FILTERS]) }

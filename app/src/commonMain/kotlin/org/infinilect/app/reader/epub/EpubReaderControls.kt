@@ -27,15 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-internal fun epubReaderColors(dark: Boolean): Colors = if (dark) darkColors(
-    primary = Color(0xFFA2CCD9), secondary = Color(0xFFA2CCD9),
-    background = Color(0xFF171A1D), surface = Color(0xFF171A1D),
-    onBackground = Color(0xFFE3E6E8), onSurface = Color(0xFFE3E6E8),
-) else lightColors(
-    primary = Color(0xFF365A69), secondary = Color(0xFF365A69),
-    background = Color(0xFFF8F7F4), surface = Color(0xFFF8F7F4),
-    onBackground = Color(0xFF252823), onSurface = Color(0xFF252823),
-)
+/** The page and its bars share one ground, so that nothing frames the text. */
+internal fun epubReaderColors(dark: Boolean): Colors = org.infinilect.app.ui.applicationColors(dark).let { it.copy(surface = it.background) }
 
 internal enum class EpubControlIcon { BACK, NEXT, CONTENTS, SETTINGS, CLOSE }
 
@@ -84,8 +77,7 @@ internal fun EpubNavigationBar(
                 Text(strings.format(UiText.SECTION, chapter, chapters), style = MaterialTheme.typography.caption)
                 Text(strings.format(UiText.BOOK_PROGRESS, epubProgressPercent(progression)), style = MaterialTheme.typography.caption)
             }
-            LinearProgressIndicator(progress = progression.toFloat().coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth().height(2.dp),
-                backgroundColor = MaterialTheme.colors.onSurface.copy(alpha = .08f))
+            org.infinilect.app.ui.ReadingPlace(progression.toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth().height(4.dp))
         }
     }
 }

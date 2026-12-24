@@ -11,6 +11,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -23,14 +26,14 @@ import kotlin.math.ceil
 @Composable
 internal fun TextReader(
     document: TextDocument, reading: TextReadingProgress?, saveFailed: Boolean,
-    onBack: () -> Unit, backLabel: String = "Back to results",
+    onBack: () -> Unit, backLabel: String = "Back to results", publicationAction: (@Composable () -> Unit)? = null,
 ) {
     // Remembered viewport, jobs and layouts belong to this document, never to a reused Ready slot.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         // Pixel offsets belong to one text geometry. Reflow restores the live code point.
         key(document, constraints.maxWidth, density.density, density.fontScale, MaterialTheme.typography.body1) {
-            TextReaderContent(document, reading, saveFailed, onBack, backLabel)
+            TextReaderContent(document, reading, saveFailed, onBack, backLabel, publicationAction)
         }
     }
 }
@@ -38,7 +41,7 @@ internal fun TextReader(
 @Composable
 private fun TextReaderContent(
     document: TextDocument, reading: TextReadingProgress?, saveFailed: Boolean,
-    onBack: () -> Unit, backLabel: String,
+    onBack: () -> Unit, backLabel: String, publicationAction: (@Composable () -> Unit)?,
 ) {
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
@@ -82,17 +85,13 @@ private fun TextReaderContent(
                 ?.let { reading?.report(it) }
         }
     }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(document.title, style = MaterialTheme.typography.h6, modifier = Modifier.weight(1f))
-            Button(onClick = onBack) { Text(backLabel) }
-        }
-        if (reading != null) Text(strings.format(UiText.UI_1_S_APPROXIMATE_POSITION, (document.progression(offset) * 100).toInt()), style = MaterialTheme.typography.caption)
-        if (saveFailed) Text(strings[UiText.POSITION_SAVE_ERROR], style = MaterialTheme.typography.caption)
-        if (readFailed) Text(strings.status(TextFailure.STORAGE.userMessage))
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+    Column(Modifier.fillMaxSize()) {
+        ReaderTopBar(onBack, backLabel, document.title, publicationAction)
+        if (readFailed) Text(strings.status(TextFailure.STORAGE.userMessage), Modifier.padding(16.dp))
+        // A reading measure of about seventy characters, whatever the window width.
+        BoxWithConstraints(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp)) {
             val density = LocalDensity.current
-            val style = MaterialTheme.typography.body1
+            val style = MaterialTheme.typography.body1.copy(fontFamily = FontFamily.Serif, fontSize = 18.sp, lineHeight = 28.sp)
             // Height is only comparable for the same layout constraints/font/density.
             val geometry = remember(document, constraints.maxWidth, density.density, density.fontScale, style) {
                 TextViewportGeometry(document.windowCount)
@@ -118,6 +117,10 @@ private fun TextReaderContent(
                         })
                 }
             }
+        }
+        if (reading != null || saveFailed) ReaderBottomBar(if (reading != null) document.progression(offset).toFloat() else null) {
+            if (reading != null) Text(strings.format(UiText.UI_1_S_APPROXIMATE_POSITION, (document.progression(offset) * 100).toInt()), style = MaterialTheme.typography.caption)
+            if (saveFailed) Text(strings[UiText.POSITION_SAVE_ERROR], style = MaterialTheme.typography.caption)
         }
     }
 }

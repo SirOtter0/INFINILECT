@@ -248,7 +248,19 @@ with its existing upstream legal directory. Desktop host image tests reuse exist
 Compose Multiplatform 1.12.1 / Skiko/Skia runtime components already used by desktopApp.
 Original project geometric artwork is GPL-3.0-or-later, not third-party artwork.
 
-## Interface typeface — Ibarra Real Nova
+## Interface typeface — Sofia Sans Condensed
+
+`app/src/commonMain/composeResources/font/sofia_sans_condensed_extrabold.ttf` is the
+unmodified static ExtraBold font (159,408 bytes, SHA-256
+`68688b538caf5a6453d2eeeafd10eac92be9d9a15c6349da778309a92036c2f1`) distributed in the
+npm package `@expo-google-fonts/sofia-sans-condensed` 0.4.2,
+[upstream project](https://github.com/lettersoup/Sofia-Sans). Copyright 2019 The Sofia
+Sans Project Authors. License: SIL Open Font License 1.1, retained in
+[third-party/SofiaSans-OFL-1.1.txt](third-party/SofiaSans-OFL-1.1.txt). It sets titles and
+the wordmark in Android and Desktop builds; no font is requested over the network and no
+library was added.
+
+## Generated cover typeface — Ibarra Real Nova
 
 `app/src/commonMain/composeResources/font/ibarra_real_nova.ttf` is the unmodified
 variable font (`IbarraRealNova[wght].ttf`, 114,164 bytes, SHA-256

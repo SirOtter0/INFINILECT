@@ -11,9 +11,12 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,17 +56,11 @@ internal fun detailsProgress(application: org.infinilect.app.ApplicationSession,
     return value
 }
 
-/** Metadata placeholder only: the current publication contract exposes no cover resource.
+/** Printed cover only: the current publication contract exposes no cover resource.
  * No new network request or decoded image cache is introduced for catalog presentation. */
 @Composable
-private fun PublicationMark(type: PublicationType, modifier: Modifier = Modifier) {
-    Surface(modifier.width(64.dp).height(88.dp), shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colors.primary.copy(alpha = .10f)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(when (type) { PublicationType.COMIC -> "CB"; PublicationType.DOCUMENT -> "DOC"; else -> "Aa" },
-                style = MaterialTheme.typography.h6, color = MaterialTheme.colors.primary, modifier = Modifier.clearAndSetSemantics {})
-        }
-    }
+private fun PublicationMark(publication: Publication) {
+    Spacer(Modifier.width(64.dp).aspectRatio(2f/3f).clip(CoverShape).printedCover(coverSeed(publication.id), publication.printsHalftone).clearAndSetSemantics {})
 }
 
 @Composable
@@ -73,7 +70,7 @@ internal fun PublicationCard(publication: Publication, source: String, progress:
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, elevation = 0.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-                PublicationMark(publication.type)
+                PublicationMark(publication)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(publication.title, style = MaterialTheme.typography.h6, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), style = MaterialTheme.typography.body2,
@@ -122,29 +119,42 @@ internal fun PublicationDetails(publication: Publication, source: String, format
     Dialog(dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
             val compact = maxWidth < 600.dp
-            val frame = if (compact) Modifier.fillMaxSize() else Modifier.widthIn(max = 600.dp).fillMaxWidth(.94f).heightIn(max = maxHeight - 24.dp)
+            val frame = if (compact) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxWidth(.94f).heightIn(max = maxHeight - 24.dp)
+            // Large text and narrow windows need the width more than the cover does.
+            val coverWidth = if (LocalDensity.current.fontScale > 1.3f || maxWidth < 340.dp) 104.dp else if (compact) 136.dp else 184.dp
+            val stage = remember(coverWidth) { CoverStageState(coverWidth) }
             Surface(frame.onKeyEvent {
                 if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) { dismiss(); true } else false
             }.semantics { paneTitle = strings[UiText.UI_PUBLICATION_DETAILS] },
+                color = MaterialTheme.colors.background,
                 shape = if (compact) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.large, elevation = 0.dp) {
                 Box {
                 Column {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(strings[UiText.UI_PUBLICATION_DETAILS], style = MaterialTheme.typography.subtitle1, modifier = Modifier.weight(1f).semantics { heading() })
-                        TextButton(close, Modifier.focusRequester(focus).heightIn(min = 48.dp)) { Text(strings[UiText.CLOSE]) }
-                    }
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+                    // Fixed bar: the first row of the light, so that the stage below continues it.
+                    Box(Modifier.stageLight(stage, edge = true)) { StageTheme(stage) {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(strings[UiText.UI_PUBLICATION_DETAILS], style = MaterialTheme.typography.subtitle1, modifier = Modifier.weight(1f).semantics { heading() })
+                            TextButton(close, Modifier.focusRequester(focus).heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(strings[UiText.CLOSE]) }
+                        }
+                    } }
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                    Box(Modifier.fillMaxWidth().stageLight(stage)) { StageTheme(stage) {
+                        Row(Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 20.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             cover?.invoke()
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(displayed.title, style = MaterialTheme.typography.h5)
-                                if (displayed.authors.isNotEmpty()) Text(displayed.authors.joinToString("; "),style=MaterialTheme.typography.body2)
+                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(displayed.title, style = if (compact) MaterialTheme.typography.h5 else MaterialTheme.typography.h4)
+                                if (displayed.authors.isNotEmpty()) Text(displayed.authors.joinToString("; "),style=MaterialTheme.typography.body2,color=Color.White.copy(alpha=.9f))
                                 if(progress!=null) {
-                                    Text(strings.format(UiText.UI_1_S_READ,(progress.progression*100).toInt()),style=MaterialTheme.typography.caption)
-                                    ReadingPlace(progress.progression.toFloat(),Modifier.fillMaxWidth().height(12.dp))
+                                    Spacer(Modifier.weight(1f))
+                                    Text(strings.format(UiText.UI_1_S_READ,(progress.progression*100).toInt()),style=MaterialTheme.typography.body2)
+                                    ReadingPlace(progress.progression.toFloat(),Modifier.fillMaxWidth().height(6.dp).clip(CoverShape),rest=Color.White.copy(alpha=.28f))
                                 }
                             }
                         }
+                    } }
+                    Column(Modifier.padding(horizontal=16.dp,vertical=16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // The reading action follows the cover. Catalog publications state first what can be read.
+                        if(catalog==null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
                         if(catalog!=null) CatalogPublicationStatus(catalogState,uriHandler::openUri,if(catalog.canCheckEpub)({verifyEpub=true;catalogRetry++}) else null) {verifyEpub=false;catalogRetry++}
                         if(collections!=null) PublicationOrganizationActions(displayed,collections,organizationCovers,feedback,downloads)
                         else downloads?.let {Row {org.infinilect.app.downloads.DownloadAction(displayed,it)}}
@@ -156,7 +166,7 @@ internal fun PublicationDetails(publication: Publication, source: String, format
                                 else -> Unit
                             }
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+                        if(catalog!=null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
                         (suppliedSynopsis ?: catalogState.info?.description ?: synopsis)?.let { text ->
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(strings[UiText.UI_SYNOPSIS], style = MaterialTheme.typography.subtitle1, modifier = Modifier.semantics { heading() })
@@ -177,6 +187,7 @@ internal fun PublicationDetails(publication: Publication, source: String, format
                         Surface(color=MaterialTheme.colors.onSurface.copy(alpha=.05f),shape=MaterialTheme.shapes.small) {
                             Text(strings[UiText.UI_AVAILABILITY_DOES_NOT_ESTABLISH_RIGHTS_IN_EVERY_COUNTRY_SAVED_METADATA_DOES_NOT],Modifier.padding(12.dp),style = MaterialTheme.typography.caption)
                         }
+                    }
                     }
                 }
                 SnackbarHost(feedback,Modifier.align(Alignment.BottomCenter).padding(12.dp).semantics {liveRegion=LiveRegionMode.Polite})

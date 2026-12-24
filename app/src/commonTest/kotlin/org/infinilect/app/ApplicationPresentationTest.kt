@@ -3,6 +3,8 @@
 package org.infinilect.app
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
@@ -54,6 +56,28 @@ class ApplicationPresentationTest {
         val light=applicationColors(false)
         for (paper in listOf(light.surface,light.background)) assertTrue(contrast(ReadingPalette.placeOnPaper,paper)>=3f)
         for (ink in coverInks) assertTrue(contrast(Color.White,ink.cloth)>=4.5f)
+    }
+    /** Any artwork may light a stage, so white text must pass over the light of every colour,
+     * between its cells, and for the translucent white of an author line. */
+    @Test fun coverLightKeepsWhiteTextLegibleForAnyArtwork() {
+        fun contrast(a: Color,b: Color): Float { val x=a.luminance();val y=b.luminance();return (maxOf(x,y)+.05f)/(minOf(x,y)+.05f) }
+        val steps=listOf(0f,.25f,.5f,.75f,1f)
+        val colors=steps.flatMap { r -> steps.flatMap { g -> steps.map { b -> Color(r,g,b) } } }
+        for (first in colors) for (second in listOf(Color.White,Color.Black,Color(1f,.9f,.6f),Color(0f,.3f,.7f))) {
+            val light=stageColors(List(LIGHT_ROWS*LIGHT_COLUMNS) { if(it%2==0) first else second })
+            for (cell in light+lerp(light[0],light[1],.5f)) {
+                assertTrue(contrast(Color.White,cell)>=4.5f,"$first with $second")
+                assertTrue(contrast(Color.White.copy(alpha=.86f).compositeOver(cell),cell)>=4.5f,"$first with $second")
+                assertTrue(contrast(ReadingPalette.place,cell)>=3f,"$first with $second")
+            }
+        }
+    }
+    /** Dimming pale paper alone gives brown; it must lean on the colour the cover is known by. */
+    @Test fun paleArtworkOnABlueCoverIsLitBlueRatherThanBrown() {
+        val moon=Color(1f,.91f,.72f); val sky=Color(.1f,.3f,.65f)
+        val light=stageColors(List(LIGHT_ROWS*LIGHT_COLUMNS) { if(it<20) moon else sky })
+        assertTrue(light.first().blue>light.first().red,"${light.first()}")
+        assertTrue(light.last().blue>light.last().red)
     }
     @Test fun openBookFoldNeverConfusesStartedWithUntouchedOrNearlyWithFinished() {
         assertEquals(0f,readingFold(0f,200f,4f)); assertEquals(200f,readingFold(1f,200f,4f)); assertEquals(100f,readingFold(.5f,200f,4f))

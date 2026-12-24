@@ -138,8 +138,8 @@ internal fun CollectionScreen(destination: Destination, application: Application
                         remove = { remove = CollectionRemoval(publication, history = false) },
                         favorite=entry.favorite,completed=entry.readingState==LibraryReadingState.COMPLETED,artworkHeight=artworkHeight,offline=publication.id in offline)
                 } else historyGroups.forEach { (day, group) ->
-                    item(key = "history-day:${day.key}") { Text(if (day.label == "Today" || day.label == "Yesterday") strings.status(day.label) else day.label, style = MaterialTheme.typography.subtitle2,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() }) }
+                    item(key = "history-day:${day.key}") { Text(if (day.label == "Today" || day.label == "Yesterday") strings.status(day.label) else day.label, style = MaterialTheme.typography.h6,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() }) }
                     items(group, key = { it.publication.id.resultKey() }) { entry ->
                         val publication = entry.publication
                         HistoryPublication(remember(publication) { publication.displayPublication() }, application.covers, progress[publication.id], !busy,

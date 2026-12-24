@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import org.infinilect.app.media.*
 import org.infinilect.app.diagnostics.*
 import org.infinilect.core.*
+import kotlin.math.roundToInt
 
 internal object CoverPolicy {
     const val WIDTH = 192
@@ -22,6 +23,16 @@ internal object CoverPolicy {
         var sample = 1
         while ((width + sample - 1) / sample > WIDTH || (height + sample - 1) / sample > HEIGHT) sample *= 2
         return sample
+    }
+    /** Thumbnail size when the decoder can average. Portrait artwork uses the whole bound;
+     * a power-of-two reduction is kept where it already reaches 95% of it. Landscape artwork
+     * never fills a portrait tile, so it keeps the smaller reduction. */
+    fun size(width: Int, height: Int): Pair<Int, Int> {
+        val sample = sample(width, height)
+        val halved = (width + sample - 1) / sample to (height + sample - 1) / sample
+        val scale = minOf(WIDTH.toDouble() / width, HEIGHT.toDouble() / height)
+        if (sample == 1 || width >= height || scale * sample <= 1 / .95) return halved
+        return (width * scale).roundToInt().coerceIn(1, WIDTH) to (height * scale).roundToInt().coerceIn(1, HEIGHT)
     }
 }
 internal data class CoverArtwork(val format: PublicationFormat?, val raster: Raster? = null)

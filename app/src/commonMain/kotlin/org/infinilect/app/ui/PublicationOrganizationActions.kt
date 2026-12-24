@@ -25,10 +25,7 @@ internal fun favoriteActionLabel(active: Boolean) = if(active) UiText.LIB_REMOVE
  * Scale is applied to drawing only; the 48dp touch/focus target never moves or shrinks. */
 @Composable
 internal fun OrganizationToggle(label: String, glyph: LibraryGlyph, active: Boolean, enabled: Boolean = true, click: () -> Unit) {
-    val target = if(active) {
-        if(glyph==LibraryGlyph.HEART) if(MaterialTheme.colors.isLight) Color(0xffb93848) else Color(0xffff8a91)
-        else MaterialTheme.colors.primary
-    } else MaterialTheme.colors.onSurface
+    val target = if(active) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface
     val color by animateColorAsState(target,tween(ORGANIZATION_ANIMATION_MS))
     val fill by animateFloatAsState(if(active) 1f else 0f,tween(ORGANIZATION_ANIMATION_MS))
     val scale=remember {Animatable(1f)}

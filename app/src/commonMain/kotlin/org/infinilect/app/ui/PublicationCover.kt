@@ -10,17 +10,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,21 +66,22 @@ internal fun coverState(id: PublicationId, covers: PublicationCovers?, viewport:
     return state
 }
 
-/** Portrait artwork surface shared by Library and History. Fit, never stretch or crop.
- * Without artwork it draws the folded-pages cover; [title] sets the lettering size when the
- * cover must name itself. The lettering is artwork: fixed size, silent for accessibility,
- * and always accompanied by the real, scalable title of its tile. */
+/** Portrait artwork surface shared by every shelf. Fit, never stretch or crop. Without
+ * artwork it prints a two-ink cover; [title] sets the lettering size when the cover must name
+ * itself. The lettering is artwork: fixed size, silent for accessibility, and always
+ * accompanied by the real, scalable title of its tile. */
 @Composable
 private fun CoverArtwork(publication: Publication, state: CoverState, modifier: Modifier = Modifier, title: Dp? = null) {
-    val ink = coverInks[coverPaletteIndex(publication.id)]
-    if (state.image != null) Box(modifier.clearAndSetSemantics {}.background(ink.cloth)) {
-        Image(state.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-    } else Box(modifier.clearAndSetSemantics {}.foldedPages(coverSeed(publication.id), ink)) {
-        if (title != null) Column(Modifier.fillMaxWidth().fillMaxHeight(.53f).padding(start = 12.dp, top = 9.dp, end = 8.dp)) {
+    if (state.image != null) Box(modifier.clearAndSetSemantics {}.background(ReadingPalette.strip)) {
+        Image(state.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
+    } else Box(modifier.clearAndSetSemantics {}.printedCover(coverSeed(publication.id), publication.printsHalftone)) {
+        if (title != null) Column(Modifier.fillMaxWidth().fillMaxHeight(.52f).padding(start = 10.dp, top = 9.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             val size = with(LocalDensity.current) { title.toSp() }
-            Text(publication.title, Modifier.weight(1f, fill = false), color = Color.White, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.h6.copy(fontSize = size, lineHeight = size * 1.12f))
-            if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), color = Color.White.copy(alpha = .85f),
+            // Comics are lettered like their mastheads, books like their title pages.
+            val lettering = if (publication.printsHalftone) MaterialTheme.typography.h6.copy(fontSize = size * 1.15f, lineHeight = size * 1.15f)
+                else MaterialTheme.typography.h6.copy(fontFamily = coverTypeface(), fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * 1.1f)
+            Text(publication.title, Modifier.weight(1f, fill = false), color = Color.White, overflow = TextOverflow.Ellipsis, style = lettering)
+            if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), color = Color.White.copy(alpha = .9f),
                 style = MaterialTheme.typography.caption.copy(fontSize = size * .64f, lineHeight = size * .82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -89,7 +90,7 @@ private fun CoverArtwork(publication: Publication, state: CoverState, modifier: 
 /** Progress along the lower edge of a cover. The dark strip keeps it legible over any artwork. */
 @Composable
 private fun CoverPlace(progress: ReadingProgress, modifier: Modifier) {
-    ReadingPlace(progress.progression.toFloat(), modifier.fillMaxWidth().background(ReadingPalette.strip).height(6.dp),
+    ReadingPlace(progress.progression.toFloat(), modifier.fillMaxWidth().background(ReadingPalette.strip).padding(top = 1.dp).height(5.dp),
         read = ReadingPalette.place, rest = Color.White.copy(alpha = .28f))
 }
 
@@ -134,12 +135,14 @@ internal fun LibraryCover(publication: Publication, covers: PublicationCovers?, 
             CoverArtwork(publication, cover, Modifier.fillMaxSize(), title = 15.dp)
             progress?.let { CoverPlace(it, Modifier.align(Alignment.BottomCenter)) }
             // Stored state sits below, away from the title; the passing selection sits above it.
-            if (favorite || completed) Row(Modifier.align(Alignment.BottomEnd).padding(end=4.dp,bottom=10.dp)
-                .background(MaterialTheme.colors.surface.copy(alpha=.94f),MaterialTheme.shapes.small).padding(3.dp), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                if (favorite) LibraryIcon(LibraryGlyph.HEART,true,Modifier.size(16.dp))
-                if (completed) LibraryIcon(LibraryGlyph.CHECK,true,Modifier.size(16.dp))
+            // The same dark ground in both themes keeps white marks legible over any artwork.
+            if (favorite || completed) CoverMarks(Modifier.align(Alignment.BottomEnd), progress != null) {
+                if (favorite) LibraryIcon(LibraryGlyph.HEART,true,Modifier.size(14.dp),colorOverride=Color.White)
+                if (completed) LibraryIcon(LibraryGlyph.CHECK,true,Modifier.size(14.dp),colorOverride=Color.White)
             }
-            if(offline && !selecting) Box(Modifier.align(Alignment.BottomStart).padding(start=4.dp,bottom=10.dp).background(MaterialTheme.colors.surface.copy(alpha=.94f),MaterialTheme.shapes.small).padding(3.dp)) {LibraryIcon(LibraryGlyph.DOWNLOAD,true,Modifier.size(16.dp))}
+            if(offline && !selecting) CoverMarks(Modifier.align(Alignment.BottomStart), progress != null) {
+                LibraryIcon(LibraryGlyph.DOWNLOAD,true,Modifier.size(14.dp),colorOverride=Color.White)
+            }
             if (selected) {
                 Box(Modifier.fillMaxSize().border(3.dp, MaterialTheme.colors.primary, CoverShape).border(5.dp, MaterialTheme.colors.surface, CoverShape))
                 Box(Modifier.align(Alignment.TopEnd).padding(7.dp).background(MaterialTheme.colors.primary,MaterialTheme.shapes.small).padding(4.dp)) {
@@ -148,8 +151,14 @@ internal fun LibraryCover(publication: Publication, covers: PublicationCovers?, 
             }
             Box(Modifier.align(Alignment.TopEnd)) { CoverContextMenu(menu, { menu = false }, enabled, select, open, showDetails, remove) }
         }
-        Text(publication.title, style = MaterialTheme.typography.caption, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        CoverCaption(publication.title)
     }
+}
+
+@Composable
+private fun CoverMarks(modifier: Modifier, aboveProgress: Boolean, content: @Composable RowScope.() -> Unit) {
+    Row(modifier.padding(bottom = if (aboveProgress) 6.dp else 0.dp).background(Color.Black.copy(alpha = COVER_TITLE_MIN_SCRIM)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), content = content)
 }
 
 internal fun historyPosition(progress: ReadingProgress?, strings: LocalizedStrings = LocalizedStrings()): String? = progress?.let {
@@ -166,17 +175,19 @@ internal fun HistoryPublication(publication: Publication, covers: PublicationCov
     val strings = LocalAppStrings.current
     val viewport = remember(publication.id, covers) { covers?.let { CoverViewport() } }
     val cover = coverState(publication.id, covers, viewport)
-    Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(onClickLabel = strings[UiText.CONTINUE_READING], onClick = open)
+    Row(Modifier.fillMaxWidth().heightIn(min = 104.dp).clickable(onClickLabel = strings[UiText.CONTINUE_READING], onClick = open)
         .semantics { contentDescription = strings.format(UiText.UI_RESUME_1_S, publication.title) }
-        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.width(48.dp).height(72.dp).then(viewport?.modifier ?: Modifier).clip(CoverShape)
+        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.width(64.dp).height(96.dp).then(viewport?.modifier ?: Modifier).clip(CoverShape)
             .clickable(onClickLabel = strings[UiText.UI_PUBLICATION_DETAILS], onClick = { details(cover.format) })
             .semantics { contentDescription = strings.format(UiText.UI_DETAILS_FOR_1_S, publication.title) }) {
             CoverArtwork(publication, cover, Modifier.fillMaxSize())
+            // The row states the position in words; the edge of the cover only shows it.
+            progress?.let { CoverPlace(it, Modifier.align(Alignment.BottomCenter).clearAndSetSemantics {}) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(publication.title, style = MaterialTheme.typography.h6.copy(fontSize = 18.sp, lineHeight = 21.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(publication.title, style = MaterialTheme.typography.h6.copy(fontSize = 21.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), style = MaterialTheme.typography.body2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             historyPosition(progress, strings)?.let { Text(it, style = MaterialTheme.typography.caption, color = MaterialTheme.colors.onSurface.copy(alpha = .75f)) }
         }
         IconButton(remove, Modifier.size(48.dp).semantics { contentDescription = strings.format(UiText.UI_REMOVE_1_S_FROM_HISTORY, publication.title) }, enabled = enabled) {
@@ -191,9 +202,13 @@ internal fun HistoryPublication(publication: Publication, covers: PublicationCov
     }
 }
 
+/** On a stage it takes the stage's width and lights it; elsewhere it stays a thumbnail. */
 @Composable
 internal fun DetailsCover(publication: Publication, covers: PublicationCovers?) {
-    CoverArtwork(publication, coverState(publication.id, covers), Modifier.size(96.dp, 144.dp).clip(CoverShape))
+    val cover = coverState(publication.id, covers)
+    val width = LocalCoverStage.current?.coverWidth ?: 96.dp
+    LightStage(publication, cover.image)
+    CoverArtwork(publication, cover, Modifier.width(width).aspectRatio(2f/3f).clip(CoverShape), title = if (width >= 112.dp) width / 9 else null)
 }
 
 @Composable
@@ -212,65 +227,62 @@ private fun CoverContextMenu(expanded: Boolean, dismiss: () -> Unit, enabled: Bo
     }
 }
 
+/** One cover on a Home shelf, always 144 by 216 dp. With [caption] the title stands below it
+ * and belongs to the same action. */
 @Composable
 internal fun HomeCover(publication: Publication, covers: PublicationCovers?, progress: ReadingProgress?,
-    resume: Boolean, modifier: Modifier = Modifier, action: (PublicationFormat?) -> Unit) {
+    resume: Boolean, modifier: Modifier = Modifier, caption: Boolean = false, action: (PublicationFormat?) -> Unit) {
     val strings = LocalAppStrings.current
     val viewport = remember(publication.id, covers) { covers?.let { CoverViewport() } }
     val cover = coverState(publication.id, covers, viewport)
-    Surface(modifier.width(144.dp).aspectRatio(2f/3f).then(viewport?.modifier ?: Modifier), shape = CoverShape) {
-        Box(Modifier.fillMaxSize().clickable(onClickLabel = if (resume) strings[UiText.CONTINUE_READING] else strings[UiText.UI_PUBLICATION_DETAILS], onClick = { action(cover.format) })
+    Column(modifier.width(144.dp).then(viewport?.modifier ?: Modifier)
+        .clickable(onClickLabel = if (resume) strings[UiText.CONTINUE_READING] else strings[UiText.UI_PUBLICATION_DETAILS], onClick = { action(cover.format) })
         .semantics {
             contentDescription = if (resume) strings.format(UiText.UI_CONTINUE_1_S, publication.title) else strings.format(UiText.UI_DETAILS_FOR_1_S, publication.title)
             progress?.let { stateDescription = strings.format(UiText.UI_1_S_READ, (it.progression*100).toInt()) }
         }) {
-            CoverArtwork(publication, cover, Modifier.fillMaxSize())
-            if (cover.image == null) Column(Modifier.fillMaxWidth().fillMaxHeight(.53f).padding(start = 15.dp, top = 10.dp, end = 8.dp)) {
-                Text(publication.title, Modifier.weight(1f, fill = false), color = Color.White, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.h6.copy(fontSize = 18.sp, lineHeight = 20.sp))
-                if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), Modifier.clearAndSetSemantics {},
-                    color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else Text(publication.title, color=Color.White, style=MaterialTheme.typography.h6.copy(fontSize=17.sp,lineHeight=20.sp), maxLines=2, overflow=TextOverflow.Ellipsis,
-                modifier=Modifier.align(Alignment.BottomStart).fillMaxWidth().titleScrim()
-                    .padding(12.dp,TITLE_FADE,12.dp,16.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(CoverShape)) {
+            CoverArtwork(publication, cover, Modifier.fillMaxSize(), title = 16.dp)
             progress?.let { CoverPlace(it, Modifier.align(Alignment.BottomCenter)) }
         }
+        if (caption) CoverCaption(publication.title, Modifier.padding(top = 6.dp))
     }
 }
 
-private val TITLE_FADE = 28.dp
-/** Fades in above the lettering, so the first line already has the minimum scrim behind it. */
-private fun Modifier.titleScrim() = drawWithCache {
-    val brush = Brush.verticalGradient(0f to Color.Transparent,
-        (TITLE_FADE.toPx() / size.height).coerceIn(0f, 1f) to Color.Black.copy(alpha = COVER_TITLE_MIN_SCRIM),
-        1f to Color.Black.copy(alpha = .94f))
-    onDrawBehind { drawRect(brush) }
+/** Two lines are always reserved, so that a shelf keeps one baseline. */
+@Composable
+private fun CoverCaption(title: String, modifier: Modifier = Modifier) {
+    Text(title, modifier, style = MaterialTheme.typography.caption.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
+        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-/** The publication in hand: artwork, title and saved place on the reading panel. Same action,
- * label and progress state as [HomeCover]; the visible position is not announced twice. */
+/** The publication in hand, standing on the stage it lights: artwork, title and saved place.
+ * Same action, label and progress state as [HomeCover]; the visible position is not
+ * announced twice. */
 @Composable
 internal fun HomeLead(publication: Publication, covers: PublicationCovers?, progress: ReadingProgress?,
     modifier: Modifier = Modifier, action: () -> Unit) {
     val strings = LocalAppStrings.current
     val viewport = remember(publication.id, covers) { covers?.let { CoverViewport() } }
     val cover = coverState(publication.id, covers, viewport)
+    LightStage(publication, cover.image)
     // With large text the cover cedes width, so ordinary words still fit on one line.
     val large = LocalDensity.current.fontScale > 1.3f
-    ReadingPanel(modifier.height(if (large) 264.dp else 216.dp).then(viewport?.modifier ?: Modifier)) {
-        Row(Modifier.fillMaxSize().clickable(onClickLabel = strings[UiText.CONTINUE_READING], onClick = action).semantics {
+    val width = if (large) 112.dp else LocalCoverStage.current?.coverWidth ?: 144.dp
+    Row(modifier.height(IntrinsicSize.Min).then(viewport?.modifier ?: Modifier)
+        .clickable(onClickLabel = strings[UiText.CONTINUE_READING], onClick = action).semantics {
             contentDescription = strings.format(UiText.UI_CONTINUE_1_S, publication.title)
             progress?.let { stateDescription = strings.format(UiText.UI_1_S_READ, (it.progression*100).toInt()) }
-        }) {
-            CoverArtwork(publication, cover, if (large) Modifier.padding(start = 16.dp, top = 16.dp).size(96.dp, 144.dp).clip(CoverShape) else Modifier.size(144.dp, 216.dp))
-            Column(Modifier.weight(1f).fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(publication.title, Modifier.weight(1f), style = MaterialTheme.typography.h6, overflow = TextOverflow.Ellipsis)
-                Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), style = MaterialTheme.typography.caption,
-                        color = MaterialTheme.colors.onSurface.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    historyPosition(progress, strings)?.let { Text(it, style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    progress?.let { ReadingPlace(it.progression.toFloat(), Modifier.fillMaxWidth().height(14.dp)) }
-                }
+        }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        CoverArtwork(publication, cover, Modifier.width(width).aspectRatio(2f/3f).clip(CoverShape), title = width / 9)
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(publication.title, style = if (large) MaterialTheme.typography.h6 else MaterialTheme.typography.h5, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (publication.authors.isNotEmpty()) Text(publication.authors.joinToString("; "), style = MaterialTheme.typography.body2,
+                    color = LocalContentColor.current.copy(alpha = .86f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                historyPosition(progress, strings)?.let { Text(it, style = MaterialTheme.typography.body2, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                progress?.let { ReadingPlace(it.progression.toFloat(), Modifier.fillMaxWidth().height(6.dp).clip(CoverShape), rest = Color.White.copy(alpha = .28f)) }
             }
         }
     }

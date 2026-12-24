@@ -57,7 +57,7 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
                     // Bubble only unhandled keys: focused trailing buttons must own Enter.
                     OutlinedTextField(state.query, controller::edit, Modifier.weight(1f).onKeyEvent {
                         if (it.type == KeyEventType.KeyDown && it.key == Key.Enter) { controller.submit(); true } else false
-                    }, label = { Text(strings[UiText.UI_TITLE_AUTHOR_OR_KEYWORD]) }, singleLine = true,
+                    }, label = { Text(strings[UiText.UI_TITLE_AUTHOR_OR_KEYWORD]) }, singleLine = true, shape = MaterialTheme.shapes.medium, colors = searchFieldColors(),
                         trailingIcon = if (state.query.isNotEmpty()) ({
                             IconButton({ controller.edit("") }, Modifier.size(48.dp).semantics { contentDescription = strings[UiText.UI_CLEAR_SEARCH] }) { CloseSearchIcon() }
                         }) else null,
@@ -247,7 +247,7 @@ internal fun DiscoveryTile(entry: DiscoveryEntry, application: ApplicationSessio
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Reuse owned local art or a source-advertised bounded thumbnail; never acquire book bytes.
         HomeCover(entry.publication, if (entry.thumbnail != null || entry.publication.id.sourceId.value == "local-imports") application.covers else null,
-            null, false, Modifier.align(Alignment.CenterHorizontally)) { open() }
+            null, false, Modifier.align(Alignment.CenterHorizontally), caption = true) { open() }
         // LazyRow measures only its active children. Reserve the same scalable text slots
         // so missing metadata or a wrapped attribution cannot rebase the vertical Home list
         // as different cards enter the horizontal viewport. Empty slots invent no metadata.

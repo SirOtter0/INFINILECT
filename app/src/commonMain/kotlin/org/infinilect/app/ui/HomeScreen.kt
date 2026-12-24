@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -65,10 +67,10 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
     var format by remember { mutableStateOf<PublicationFormat?>(null) }
     val error by application.collections.error.collectAsState()
     val nothingYet=library.entries.isEmpty() && history.entries.isEmpty() && !library.loading && !history.loading && !library.failed && !history.failed
-    LazyColumn(Modifier.fillMaxSize().semantics { paneTitle=strings[UiText.HOME] }, state=position, contentPadding=PaddingValues(horizontal=16.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().semantics { paneTitle=strings[UiText.HOME] }, state=position, contentPadding=PaddingValues(start=HOME_MARGIN,top=4.dp,end=HOME_MARGIN,bottom=16.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item(key="greeting") {
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(preferences.profile.displayName?.let { strings.format(UiText.HELLO_NAME, it) } ?: strings[UiText.HELLO],style=MaterialTheme.typography.h5,modifier=Modifier.semantics { heading() })
+                Text(preferences.profile.displayName?.let { strings.format(UiText.HELLO_NAME, it) } ?: strings[UiText.HELLO],style=MaterialTheme.typography.h4,modifier=Modifier.semantics { heading() })
                 Text(strings[UiText.GREETING_SUBTITLE],style=MaterialTheme.typography.body1,color=MaterialTheme.colors.onBackground.copy(alpha=.75f))
             }
         }
@@ -93,19 +95,25 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
             FeedbackCard(strings[UiText.UI_LOCAL_COLLECTION_UNAVAILABLE],strings[UiText.UI_YOUR_PUBLICATIONS_AND_POSITIONS_HAVE_NOT_BEEN_REMOVED],error=true,
                 action=strings[UiText.UI_TRY_AGAIN],onAction={application.collections.refreshLibrary();application.collections.refreshHistory()})
         }
-        if (continued.isNotEmpty()) item(key="continue") { BoxWithConstraints {
+        if (continued.isNotEmpty()) item(key="continue") { BoxWithConstraints(Modifier.pageBleed()) {
+            val wide=applicationNavigationWide(maxWidth.value)
             // A sliver of the next cover shows that the row continues.
-            val lead=if(continued.size>1) minOf(440.dp,maxWidth*.92f) else minOf(440.dp,maxWidth)
-            HomeSection(strings[UiText.CONTINUE_READING],strings[UiText.VIEW_HISTORY],{application.navigate(Destination.HISTORY)}) {
-                HomeCarousel {
-                    val latest=continued.first()
-                    item(key=latest.id.resultKey(),contentType="lead") {
-                        HomeLead(remember(latest) { latest.displayPublication() },application.covers,progressById[latest.id],
-                            Modifier.width(lead)) { application.openSaved(latest) }
+            val room=maxWidth-HOME_MARGIN*2
+            val lead=minOf(if(wide) 500.dp else 460.dp,if(continued.size>1) room*.92f else room)
+            CoverStage(Modifier.fillMaxWidth(),coverWidth=if(wide) 192.dp else 164.dp) {
+                Column(Modifier.padding(start=HOME_MARGIN,top=8.dp,end=HOME_MARGIN,bottom=20.dp)) {
+                HomeSection(strings[UiText.CONTINUE_READING],strings[UiText.VIEW_HISTORY],{application.navigate(Destination.HISTORY)},onStage=true) {
+                    HomeCarousel {
+                        val latest=continued.first()
+                        item(key=latest.id.resultKey(),contentType="lead") {
+                            HomeLead(remember(latest) { latest.displayPublication() },application.covers,progressById[latest.id],
+                                Modifier.width(lead)) { application.openSaved(latest) }
+                        }
+                        items(continued.drop(1),key={it.id.resultKey()},contentType={"publication"}) { publication ->
+                            HomeCover(remember(publication) { publication.displayPublication() },application.covers,progressById[publication.id],resume=true,caption=true) { application.openSaved(publication) }
+                        }
                     }
-                    items(continued.drop(1),key={it.id.resultKey()},contentType={"publication"}) { publication ->
-                        HomeCover(remember(publication) { publication.displayPublication() },application.covers,progressById[publication.id],resume=true) { application.openSaved(publication) }
-                    }
+                }
                 }
             }
         } }
@@ -121,7 +129,7 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
             HomeSection(strings[UiText.RECENTLY_ADDED],strings[UiText.VIEW_LIBRARY],{application.navigate(Destination.LIBRARY)}) {
                 HomeCarousel {
                     items(added,key={it.id.resultKey()},contentType={"publication"}) { publication ->
-                        HomeCover(remember(publication) { publication.displayPublication() },application.covers,progressById[publication.id],resume=false) { detail=publication;format=it }
+                        HomeCover(remember(publication) { publication.displayPublication() },application.covers,progressById[publication.id],resume=false,caption=true) { detail=publication;format=it }
                     }
                 }
             }
@@ -166,16 +174,27 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
     }
 }
 
+private val HOME_MARGIN = 16.dp
+
+/** Leaves the page margin on both sides, so that a stage or a row of covers reaches the window edge. */
+private fun Modifier.pageBleed() = layout { measurable,constraints ->
+    val margin=HOME_MARGIN.roundToPx()
+    val row=measurable.measure(constraints.offset(horizontal=2*margin))
+    layout((row.width-2*margin).coerceAtLeast(0),row.height) { row.place(-margin,0) }
+}
+
 @Composable
-private fun HomeSection(title: String, action: String, open: () -> Unit, content: @Composable () -> Unit) {
+private fun HomeSection(title: String, action: String, open: () -> Unit, onStage: Boolean = false, content: @Composable () -> Unit) {
+    // The stage is lit by any colour, so its text action is white rather than magenta.
+    val colors=if(onStage) ButtonDefaults.textButtonColors(contentColor=Color.White) else ButtonDefaults.textButtonColors()
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         // Side by side, large text would break single words to make room for the action.
         if (LocalDensity.current.fontScale > 1.3f) {
             Text(title,style=MaterialTheme.typography.h6,modifier=Modifier.semantics {heading()})
-            TextButton(open,Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(0.dp)) {Text(action)}
+            TextButton(open,Modifier.heightIn(min=48.dp),colors=colors,contentPadding=PaddingValues(0.dp)) {Text(action)}
         } else Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
             Text(title,style=MaterialTheme.typography.h6,modifier=Modifier.weight(1f).semantics {heading()})
-            TextButton(open,Modifier.heightIn(min=48.dp)) {Text(action)}
+            TextButton(open,Modifier.heightIn(min=48.dp),colors=colors) {Text(action)}
         }
         content()
     }
@@ -184,20 +203,33 @@ private fun HomeSection(title: String, action: String, open: () -> Unit, content
 /** Aligned with the page margin at rest; covers scroll to the window edge, not to an inner cut. */
 @Composable
 private fun HomeCarousel(content: LazyListScope.() -> Unit) {
-    LazyRow(Modifier.layout { measurable,constraints ->
-        val margin=16.dp.roundToPx()
-        val row=measurable.measure(constraints.offset(horizontal=2*margin))
-        layout((row.width-2*margin).coerceAtLeast(0),row.height) { row.place(-margin,0) }
-    },contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),content=content)
+    LazyRow(Modifier.pageBleed(),contentPadding=PaddingValues(horizontal=HOME_MARGIN),horizontalArrangement=Arrangement.spacedBy(14.dp),content=content)
 }
 
 private fun LazyListScope.firstImport(importAction: (() -> Unit)?, strings: LocalizedStrings) = item(key="empty") {
-    ReadingPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            OpenBookMark(MaterialTheme.colors.onSurface,Modifier.size(40.dp))
-            Text(strings[UiText.UI_YOUR_NEXT_READ_STARTS_HERE],style=MaterialTheme.typography.h5)
-            Text(strings[UiText.UI_IMPORT_A_LOCAL_EPUB_COMIC_PDF_OR_TEXT_FILE_YOUR_BOOKS_AND_READING_POSITIONS_STAY],style=MaterialTheme.typography.body2)
-            if (importAction!=null) Button(importAction,Modifier.heightIn(min=48.dp)) { Text(strings[UiText.IMPORT_FILE]) }
-        }
+    BoxWithConstraints(Modifier.pageBleed()) {
+        val beside=maxWidth>=600.dp
+        val stage=remember { CoverStageState(120.dp).apply { light=printedLight(FIRST_COVERS.first()) } }
+        Box(Modifier.fillMaxWidth().stageLight(stage)) { StageTheme(stage) {
+            val text: @Composable () -> Unit = { Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text(strings[UiText.UI_YOUR_NEXT_READ_STARTS_HERE],style=MaterialTheme.typography.h4)
+                Text(strings[UiText.UI_IMPORT_A_LOCAL_EPUB_COMIC_PDF_OR_TEXT_FILE_YOUR_BOOKS_AND_READING_POSITIONS_STAY],style=MaterialTheme.typography.body1)
+                if (importAction!=null) Button(importAction,Modifier.heightIn(min=48.dp)) { ImportIcon(MaterialTheme.colors.onPrimary);Spacer(Modifier.width(10.dp));Text(strings[UiText.IMPORT_FILE]) }
+            } }
+            if (beside) Row(Modifier.padding(horizontal=HOME_MARGIN,vertical=32.dp),horizontalArrangement=Arrangement.spacedBy(32.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { FIRST_COVERS.forEachIndexed { index,seed -> BlankCover(seed,index!=1,Modifier.width(120.dp)) } }
+                Box(Modifier.widthIn(max=460.dp)) { text() }
+            } else Column(Modifier.padding(horizontal=HOME_MARGIN,vertical=24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) { FIRST_COVERS.forEachIndexed { index,seed -> BlankCover(seed,index!=1,Modifier.weight(1f)) } }
+                text()
+            }
+        } }
     }
+}
+
+/** Seeds of three printed covers with different inks: the shelf before its first publication. */
+private val FIRST_COVERS = listOf(3,6,1)
+@Composable
+private fun BlankCover(seed: Int, comic: Boolean, modifier: Modifier) {
+    Spacer(modifier.aspectRatio(2f/3f).clip(CoverShape).printedCover(seed,comic).clearAndSetSemantics {})
 }

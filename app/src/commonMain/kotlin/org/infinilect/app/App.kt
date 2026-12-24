@@ -126,8 +126,8 @@ fun App(
     InterfaceLanguage(appearanceState.profile.interfaceLanguage) {
     val strings = LocalAppStrings.current
     val backLabel = strings[when(destination) { Destination.HOME -> UiText.BACK_HOME; Destination.LIBRARY -> UiText.BACK_LIBRARY; Destination.HISTORY -> UiText.BACK_HISTORY; else -> UiText.BACK_RESULTS }]
-    MaterialTheme {
-        Surface(Modifier.fillMaxSize()) {
+    InterfaceTheme(appDark) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
             when(val current=opening) {
                 OpenPublicationState.Idle -> ApplicationTheme(mode) {
                     ApplicationShell(destination, importing.busy, application::navigate,
@@ -135,10 +135,7 @@ fun App(
                             if (application.collections.selection.value.isNotEmpty()) { application.collections.clearSelection(); true } else false
                         },
                         importAction = if (localFilePicker != null && applicationSources.localImports != null) ({
-                            ImportActionTooltip {
-                                androidx.compose.material.IconButton(enabled = !importing.busy, onClick = { application.importLocal(localFilePicker) },
-                                    modifier = Modifier.size(48.dp).semantics { contentDescription = strings[UiText.IMPORT_FILE] }) { ImportIcon() }
-                            }
+                            labelled -> ImportAction(labelled, !importing.busy) { application.importLocal(localFilePicker) }
                         }) else null,
                     ) {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -197,10 +194,10 @@ fun App(
                         })
                 }
                 is OpenPublicationState.Ready, is OpenPublicationState.PdfReady -> Column(Modifier.fillMaxSize()) {
-                    ReaderAppearanceEffect(ReaderAppearance(false, androidx.compose.ui.graphics.Color.White), readerAppearance)
-                    Row(Modifier.fillMaxWidth().padding(horizontal=24.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        LibraryAction(LibraryActionState(membership.inLibrary,membership.busy,membership.unavailable),
-                            application.collections::toggleLibrary)
+                    ReaderAppearanceEffect(ReaderAppearance(appDark, MaterialTheme.colors.background), readerAppearance)
+                    val libraryAction: @Composable () -> Unit = {
+                        val state=LibraryActionState(membership.inLibrary,membership.busy,membership.unavailable)
+                        LibraryIconButton(strings.status(state.label),LibraryGlyph.BOOKMARK,state.enabled,state.inLibrary==true,click=application.collections::toggleLibrary)
                     }
                     if(membership.unavailable) {
                         Text(strings[UiText.UI_LIBRARY_STORAGE_IS_UNAVAILABLE_ON_THIS_DEVICE],modifier=Modifier.padding(horizontal=24.dp))
@@ -210,8 +207,8 @@ fun App(
                     if(historyFailed) Text(strings[UiText.UI_READING_HISTORY_COULD_NOT_BE_SAVED_ON_THIS_DEVICE],modifier=Modifier.padding(horizontal=24.dp))
                     androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                         when (current) {
-                            is OpenPublicationState.Ready -> TextReader(current.document,current.reading,saveFailed,application::back,backLabel)
-                            is OpenPublicationState.PdfReady -> key(current.reader) { org.infinilect.app.reader.pdf.PdfReader(current.reader,saveFailed,application::back,backLabel) { savedPdfPage=it } }
+                            is OpenPublicationState.Ready -> TextReader(current.document,current.reading,saveFailed,application::back,backLabel,libraryAction)
+                            is OpenPublicationState.PdfReady -> key(current.reader) { org.infinilect.app.reader.pdf.PdfReader(current.reader,saveFailed,application::back,backLabel,libraryAction) { savedPdfPage=it } }
                         }
                     }
                 }
@@ -363,7 +360,7 @@ internal fun SearchScreen(session: ReadingSession, state: SearchState, resultsPo
 
 @Composable
 private fun LibraryAction(state: LibraryActionState, onToggle: () -> Unit) {
-    Button(enabled=state.enabled,onClick=onToggle) {
+    androidx.compose.material.OutlinedButton(enabled=state.enabled,onClick=onToggle) {
         Text(LocalAppStrings.current.status(state.label))
     }
 }

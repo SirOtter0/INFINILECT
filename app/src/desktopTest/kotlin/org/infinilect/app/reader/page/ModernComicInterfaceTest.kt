@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.*
 import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.semantics.*
@@ -118,6 +120,28 @@ class ModernComicInterfaceTest {
         }
         assertFalse(f.nodes().any{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text in listOf("Previous","Next","Hide")}==true})
     }}
+    /** Every mode and layout must be on screen in the half-open sheet, without dragging it. */
+    @Test fun halfOpenReadingSheetShowsEveryModeAndLayout()=runTest {
+        for((w,h)in listOf(1000 to 700,390 to 780))Fixture(this,w,h).use {f->
+            f.start();f.center();f.click("Reading mode");f.draw(24)
+            assertTrue(f.nodes().any{it.config.getOrNull(SemanticsProperties.StateDescription)=="Half expanded"})
+            for(label in listOf("Left-to-right","Right-to-left (manga)","Vertical","Webtoon","Single page","Double page")) {
+                val bounds=assertNotNull(f.nodes().firstOrNull{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text==label}==true},label).boundsInWindow
+                assertTrue(bounds.height>=16&&bounds.top>=0&&bounds.bottom<=h,"$label at ${w}x$h: $bounds")
+            }
+            f.key(Key.Escape);f.draw(24)
+        }
+    }
+    @Test fun sheetScrimDarkensThePageInBothThemes()=runTest {
+        for(dark in listOf(false,true))Fixture(this).use {f->
+            f.systemDark=dark;f.start();f.center()
+            fun light():Double {val pixels=f.scene.render(f.test.testScheduler.currentTime*1_000_000).use{it.toComposeImageBitmap().toPixelMap()}
+                var sum=0.0;for(x in 0 until 390 step 13)for(y in 80 until 300 step 11){val c=pixels[x,y];sum+=c.red+c.green+c.blue};return sum}
+            val before=light();f.click("Reading mode");f.draw(24)
+            assertTrue(before>0&&light()<before*.75,"dark=$dark")
+            f.key(Key.Escape);f.draw(24)
+        }
+    }
     private val windows=listOf(390 to 780,1280 to 800,640 to 240)
     private fun Fixture.mouse(type:PointerEventType,at:Offset,frames:Int=24){scene.sendPointerEvent(type,at,type=PointerType.Mouse,timeMillis=test.testScheduler.currentTime);draw(frames)}
     /** A hover label is a separate layer: covering its own button would swallow the click. */
