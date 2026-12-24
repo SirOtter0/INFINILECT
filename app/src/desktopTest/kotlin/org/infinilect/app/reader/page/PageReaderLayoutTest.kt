@@ -11,11 +11,14 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.*
 import kotlin.test.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 /** Actual headless Compose hit testing/layout with mouse input and real bitmap conversion.
  * Scenario sizes are inputs; assertions concern visibility and logical state, not fixed pixels. */
 @OptIn(ExperimentalComposeUiApi::class)
 class PageReaderLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private class Fixture(val width: Int, val height: Int, fontScale: Float = 1f) : AutoCloseable {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val document = TestPageDocument(8)

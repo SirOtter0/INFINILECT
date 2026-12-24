@@ -21,10 +21,13 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.infinilect.app.media.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 /** Real paired native raster sampling, bitmap conversion and headless Compose layout. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class PageSpreadLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private class Fixture(val width: Int = 640, val height: Int = 420, wide: Set<Int> = emptySet()) : AutoCloseable {
         private val scheduler = TestCoroutineScheduler()
         private val dispatcher = StandardTestDispatcher(scheduler)

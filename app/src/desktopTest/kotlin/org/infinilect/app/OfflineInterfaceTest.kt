@@ -15,10 +15,12 @@ import org.infinilect.core.*
 import org.jetbrains.compose.resources.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 /** Shared production controls rendered headlessly, never physical Android evidence. */
 @OptIn(ExperimentalComposeUiApi::class,InternalComposeUiApi::class,ExperimentalCoroutinesApi::class)
 class OfflineInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private class Backend: DownloadBackend {
         val id=PublicationId(SourceId("synthetic-offline-ui"),"same-original-id")
         val r=PublicationResource(id,"original",PublicationFormat.TEXT,"text/plain")

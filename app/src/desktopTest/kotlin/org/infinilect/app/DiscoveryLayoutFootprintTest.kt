@@ -18,10 +18,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import kotlin.test.*
+import org.junit.Rule
 
 /** Diagnostic footprint/visual parity of real tiles. No platform-font golden is committed. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class DiscoveryLayoutFootprintTest {
+    @get:Rule val uiThread = UiThread()
     @Test fun loadedTilesRetainMetadataAndAppearanceInBothThemesAndLargeFonts() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val source = object : PublicationSource {

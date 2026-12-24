@@ -21,10 +21,12 @@ import org.infinilect.app.media.Raster
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Public runtime observation and real clipped layouts, not Android frame-time evidence. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalComposeRuntimeApi::class, ExperimentalCoroutinesApi::class)
 class HomeRenderWorkTest {
+    @get:Rule val uiThread = UiThread()
     private class Source : PublicationSource {
         override val id = SourceId("original-home-work")
         override suspend fun search(query: String, pageToken: String?) = SearchPage(emptyList())

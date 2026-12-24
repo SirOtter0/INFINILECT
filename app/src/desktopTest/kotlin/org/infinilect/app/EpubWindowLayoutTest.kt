@@ -11,9 +11,11 @@ import kotlinx.coroutines.test.*
 import org.infinilect.app.reader.epub.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class EpubWindowLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private val path = EpubEntryPath("OPS/chapter.xhtml")
     private val publication = PublicationId(SourceId("original"), "window-layout")
     private inner class Doc : EpubDocument {

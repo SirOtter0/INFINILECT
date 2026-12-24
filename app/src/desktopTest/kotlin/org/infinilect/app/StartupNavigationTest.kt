@@ -17,10 +17,12 @@ import org.infinilect.app.discovery.*
 import org.infinilect.core.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 /** Controlled shared-UI startup interleavings, not physical Android crash evidence. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class StartupNavigationTest {
+    @get:Rule val uiThread = UiThread()
     private val paths = listOf(
         listOf(Destination.LIBRARY), listOf(Destination.HISTORY), listOf(Destination.SEARCH), listOf(Destination.SETTINGS),
         listOf(Destination.LIBRARY, Destination.HOME), listOf(Destination.SETTINGS, Destination.SEARCH))

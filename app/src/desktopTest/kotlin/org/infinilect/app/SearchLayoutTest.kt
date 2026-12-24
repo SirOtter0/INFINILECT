@@ -19,11 +19,13 @@ import org.infinilect.app.imports.*
 import org.infinilect.app.search.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real headless Compose measurement/semantics using the existing Desktop runtime.
  * Dimensions are scenario inputs, not expected pixel coordinates. This is not a device/IME test. */
 @OptIn(ExperimentalComposeUiApi::class)
 class SearchLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private class Source : PublicationSource {
         override val id=SourceId("layout-fixture")
         val books=List(40) { Publication(PublicationId(id,"book-$it"),"Publication $it",PublicationType.BOOK) }

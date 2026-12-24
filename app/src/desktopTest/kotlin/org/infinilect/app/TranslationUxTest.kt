@@ -22,10 +22,12 @@ import org.infinilect.app.ui.*
 import org.infinilect.app.reader.epub.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 /** Headless Desktop integration; does not claim Android-device verification. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TranslationUxTest {
+    @get:Rule val uiThread = UiThread()
     private fun walk(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::walk)
     private fun nodes(scene: ImageComposeScene) = scene.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }
     private fun TestScope.pump(scene: ImageComposeScene) {

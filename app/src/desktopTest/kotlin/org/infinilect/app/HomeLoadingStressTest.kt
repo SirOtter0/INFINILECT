@@ -16,11 +16,13 @@ import org.infinilect.app.media.Raster
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Shared Compose with actual touch drags and controlled asynchronous responses.
  * No HTTP, physical Android, OOM or device frame-time claim. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class HomeLoadingStressTest {
+    @get:Rule val uiThread = UiThread()
     private class Source(val suffix: String) : PublicationSource, DiscoverySource {
         override val id = SourceId("original-stress-$suffix")
         override val canBrowseGenres = true
