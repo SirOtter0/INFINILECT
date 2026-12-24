@@ -38,6 +38,7 @@ EPUB amb mida de lletra, interlineat, marges i tema ajustables.
 PDF pàgina a pàgina i TXT com a text continu.
 
 <br clear="all">
+<br>
 
 <p align="center">
   <img src="docs/media/comic.ca.webp" width="31%" alt="Pàgina de còmic en format de telèfon amb la barra de pàgines i els controls de lectura">

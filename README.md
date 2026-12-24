@@ -38,6 +38,7 @@ EPUB with adjustable text size, line spacing, margins and theme.
 PDF page by page, and TXT as continuous text.
 
 <br clear="all">
+<br>
 
 <p align="center">
   <img src="docs/media/comic.en.webp" width="31%" alt="Comic page in the phone layout with the page slider and reading controls">
