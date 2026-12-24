@@ -63,7 +63,7 @@ IPC, subprocess or worker JVM is implemented here.
 | Preparation ownership | at most two live prepared documents per application owner |
 | Reader retention | one owned raster; no thumbnails, tiling or prefetch |
 | Image-mask inspection on Desktop | depth 16; 32 dictionaries; 16 filters per image |
-| Declared Desktop source image geometry | Maximum side 16,384 px and 25,000,000 pixels per image, including inspected inline images and masks |
+| Declared Desktop source image geometry | Maximum side 16,384 px and 25,000,000 pixels per image, including inspected inline images and masks. Image XObjects up to 36,000,000 pixels are accepted when the dictionary declares at most 8 bits, DeviceGray, DeviceRGB or a one- or three-component ICC color space (DeviceGray only for masks), at most one of Flate, LZW, CCITT or DCT, and no color key. This admits A4 and Letter scans at 600 dpi. It limits declared geometry, not decompressed bytes or memory |
 | Desktop resource codec preflight | depth 16; 1,024 resource dictionaries; 4,096 entries |
 
 Output products use Long arithmetic and validate before adapter allocation.
