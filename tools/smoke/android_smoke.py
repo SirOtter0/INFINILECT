@@ -268,7 +268,10 @@ def main(apk, samples, out, language):
         r.check("Rotation keeps the comic page", r.page() == memory["page"], memory["page"])
         shell("input keyevent 4")
         time.sleep(1.5)
-        r.check("Back leaves the comic", r.has(r.s("navigate_to", r.s("home")), limit=8))
+        r.check("Back first hides the comic controls", not r.has(r.s("ui_reading_mode"), limit=1) and r.page() == memory["page"])
+        shell("input keyevent 4")
+        time.sleep(1.5)
+        r.check("Back then leaves the comic", r.has(r.s("navigate_to", r.s("home")), limit=8))
     r.step("comic", comic)
     r.home()
 
