@@ -27,7 +27,19 @@ and recommendation backends belong to PR #29.
 
 ## Shared visual language
 
-`app.ui` supplies two restrained, high-contrast palettes, Material typography,
+One form recurs at three scales: two pages leaning into a fold, the geometry of the
+launcher icon. It is the mark beside the wordmark; `ReadingPlace` stretches it into a
+progress measure whose fold sits at the saved place; and `foldedPages` repeats it down
+the cover of a publication without artwork. Saffron means only "you are here": it never
+colours an action, a selection or decoration, and the percentage is always also text or
+accessible state. `ReadingPanel` is the single emphatic surface, slate in both themes,
+reserved for the publication in hand or, in an empty Library, the first import.
+
+Titles and headings use the bundled Ibarra Real Nova; controls, metadata and body text
+keep the platform typeface, which also covers scripts Ibarra lacks. The font is a local
+resource, never a download.
+
+`app.ui` supplies two restrained, high-contrast palettes,
 8/16/24 dp spacing, rounded surfaces, labeled navigation, publication cards,
 feedback cards and metadata/settings presentation. Standard buttons retain
 keyboard activation and at least 48 dp targets. Navigation combines original outline icons with concise accessible labels. There are no new dependencies,
@@ -111,6 +123,14 @@ The toolbar uses a labeled 48 dp document/import icon, standard focus/keyboard
 activation and a Desktop hover tooltip. The v0.1.0 launcher and Desktop window use the open-book identity shared with Android.
 
 ### Covers and contextual actions
+
+A publication without artwork gets a cloth colour and a fold position derived from its
+identity, with its title and author lettered on the cover. That lettering is artwork: it
+has a fixed size and is silent for accessibility, because the tile always carries the
+real, scalable title. On Home the most recent publication leads its row as a wider panel
+with title, author, position and progress; the rest remain 144×216 dp covers. Favourite,
+completed and offline badges sit at the lower corners, and only selection uses the upper
+one, so a completed publication cannot be mistaken for a selected one.
 
 Library uses two columns at ordinary phone widths (320–559 dp), one below 320 dp,
 and a growing column count above that, within the existing 1120 dp content cap.
