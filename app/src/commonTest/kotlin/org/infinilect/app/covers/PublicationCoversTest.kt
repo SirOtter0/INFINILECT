@@ -92,6 +92,12 @@ class PublicationCoversTest {
     @Test fun fallbackColorsAreDeterministicAndPublicationSpecific() {
         val first=coverPaletteIndex(id(0)); assertEquals(first, coverPaletteIndex(id(0)))
         assertTrue((0..100).map { coverPaletteIndex(id(it)) }.toSet().size == 4)
+        assertEquals(coverInks.size, 4)
+    }
+    @Test fun foldedPagesVaryBetweenConsecutivePublicationsAndStayInsideTheCover() {
+        val folds=(0..100).map { coverFold(coverSeed(id(it))) }
+        assertEquals(5, folds.toSet().size); assertTrue(folds.all { it > .2f && it < .8f })
+        assertEquals(folds.first(), coverFold(coverSeed(id(0))))
     }
     @Test fun typographicInitialPreservesUnicodeAndSkipsLeadingWhitespace() {
         assertEquals("📚", coverInitial("📚 Original book")); assertEquals("É", coverInitial("  élan"))

@@ -10,11 +10,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.infinilect.app.ReaderAppearance
+import org.infinilect.app.generated.resources.*
+import org.jetbrains.compose.resources.Font
 
 internal object AppSpace {
     val small = 8.dp
@@ -24,18 +28,32 @@ internal object AppSpace {
 }
 
 internal fun applicationColors(dark: Boolean): Colors = if (dark) darkColors(
-    primary = Color(0xFF9AD1CC), primaryVariant = Color(0xFF2D6662), secondary = Color(0xFF9AD1CC),
-    background = Color(0xFF141B1B), surface = Color(0xFF1D2626),
-    onPrimary = Color(0xFF103B38), onSecondary = Color(0xFF103B38),
-    onBackground = Color(0xFFE1EBE9), onSurface = Color(0xFFE1EBE9),
+    primary = Color(0xFFA8CEE0), primaryVariant = Color(0xFF6FA3BC), secondary = Color(0xFFA8CEE0),
+    background = Color(0xFF111B21), surface = Color(0xFF1A272F),
+    onPrimary = Color(0xFF0E2C3A), onSecondary = Color(0xFF0E2C3A),
+    onBackground = Color(0xFFE4ECF0), onSurface = Color(0xFFE4ECF0),
     error = Color(0xFFFFB4AB), onError = Color(0xFF5F1413),
 ) else lightColors(
-    primary = Color(0xFF255F5B), primaryVariant = Color(0xFF164A46), secondary = Color(0xFF255F5B),
-    background = Color(0xFFF5F7F5), surface = Color(0xFFFFFFFF),
+    primary = Color(0xFF1F5068), primaryVariant = Color(0xFF203440), secondary = Color(0xFF1F5068),
+    background = Color(0xFFEDF1F4), surface = Color(0xFFFFFFFF),
     onPrimary = Color.White, onSecondary = Color.White,
-    onBackground = Color(0xFF192B29), onSurface = Color(0xFF192B29),
+    onBackground = Color(0xFF14242D), onSurface = Color(0xFF14242D),
     error = Color(0xFFAB302B), onError = Color.White,
 )
+
+/** Slate is the launcher background. Saffron means only one thing, "you are here", so it
+ * never colours an action, a selection or decoration. */
+internal object ReadingPalette {
+    val slate = Color(0xFF203440)
+    val strip = Color(0xFF14242D)
+    val place = Color(0xFFF4B53F)
+    val placeOnPaper = Color(0xFFB87800)
+}
+
+/** Ibarra Real Nova sets titles and headings. Controls, metadata and body text keep the
+ * platform typeface, which also remains the fallback for scripts Ibarra does not cover. */
+@Composable
+private fun titleTypeface() = FontFamily(Font(Res.font.ibarra_real_nova, FontWeight.SemiBold))
 
 /** Theme applies to application destinations, not content readers. */
 @Composable
@@ -44,14 +62,30 @@ internal fun ApplicationTheme(mode: ApplicationThemeMode, appearance: (ReaderApp
     val colors = applicationColors(dark)
     val latest by rememberUpdatedState(appearance)
     SideEffect { latest(ReaderAppearance(dark, colors.background)) }
+    val base = MaterialTheme.typography
+    val title = base.h6.copy(fontFamily = titleTypeface(), fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
     MaterialTheme(colors = colors, typography = Typography(
-        h4 = MaterialTheme.typography.h4.copy(fontSize = 28.sp),
-        h6 = MaterialTheme.typography.h6.copy(fontSize = 19.sp),
-        body1 = MaterialTheme.typography.body1.copy(fontSize = 16.sp, lineHeight = 24.sp),
-        body2 = MaterialTheme.typography.body2.copy(fontSize = 14.sp, lineHeight = 20.sp),
-        button = MaterialTheme.typography.button.copy(fontSize = 14.sp),
-    ), shapes = Shapes(RoundedCornerShape(10.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp))) {
+        h4 = title.copy(fontSize = 31.sp, lineHeight = 36.sp),
+        h5 = title.copy(fontSize = 27.sp, lineHeight = 31.sp),
+        h6 = title.copy(fontSize = 21.sp, lineHeight = 25.sp),
+        subtitle1 = base.subtitle1.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        subtitle2 = base.subtitle2.copy(letterSpacing = 0.sp),
+        body1 = base.body1.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        body2 = base.body2.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        button = base.button.copy(fontSize = 14.sp, letterSpacing = 0.sp),
+        caption = base.caption.copy(letterSpacing = 0.sp),
+    ), shapes = Shapes(RoundedCornerShape(8.dp), RoundedCornerShape(12.dp), RoundedCornerShape(20.dp))) {
         Surface(Modifier.fillMaxSize(), color = colors.background, content = content)
+    }
+}
+
+/** The one emphatic surface: what is being read now, or how to start. Dark in both themes. */
+@Composable
+internal fun ReadingPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    MaterialTheme(colors = applicationColors(true), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        // Slate is not a theme role, so Surface cannot infer its content colour.
+        Surface(modifier, color = ReadingPalette.slate, contentColor = MaterialTheme.colors.onSurface,
+            shape = MaterialTheme.shapes.medium, content = content)
     }
 }
 

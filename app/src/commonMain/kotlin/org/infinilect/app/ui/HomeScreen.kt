@@ -7,9 +7,12 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.infinilect.app.*
@@ -61,6 +64,7 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
     var detail by remember { mutableStateOf<PublicationSnapshot?>(null) }
     var format by remember { mutableStateOf<PublicationFormat?>(null) }
     val error by application.collections.error.collectAsState()
+    val nothingYet=library.entries.isEmpty() && history.entries.isEmpty() && !library.loading && !history.loading && !library.failed && !history.failed
     LazyColumn(Modifier.fillMaxSize().semantics { paneTitle=strings[UiText.HOME] }, state=position, contentPadding=PaddingValues(horizontal=16.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item(key="greeting") {
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -89,36 +93,45 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
             FeedbackCard(strings[UiText.UI_LOCAL_COLLECTION_UNAVAILABLE],strings[UiText.UI_YOUR_PUBLICATIONS_AND_POSITIONS_HAVE_NOT_BEEN_REMOVED],error=true,
                 action=strings[UiText.UI_TRY_AGAIN],onAction={application.collections.refreshLibrary();application.collections.refreshHistory()})
         }
-        if (continued.isNotEmpty()) item(key="continue") {
+        if (continued.isNotEmpty()) item(key="continue") { BoxWithConstraints {
+            // A sliver of the next cover shows that the row continues.
+            val lead=if(continued.size>1) minOf(440.dp,maxWidth*.92f) else minOf(440.dp,maxWidth)
             HomeSection(strings[UiText.CONTINUE_READING],strings[UiText.VIEW_HISTORY],{application.navigate(Destination.HISTORY)}) {
-                LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    items(continued,key={it.id.resultKey()},contentType={"publication"}) { publication ->
+                HomeCarousel {
+                    val latest=continued.first()
+                    item(key=latest.id.resultKey(),contentType="lead") {
+                        HomeLead(remember(latest) { latest.displayPublication() },application.covers,progressById[latest.id],
+                            Modifier.width(lead)) { application.openSaved(latest) }
+                    }
+                    items(continued.drop(1),key={it.id.resultKey()},contentType={"publication"}) { publication ->
                         HomeCover(remember(publication) { publication.displayPublication() },application.covers,progressById[publication.id],resume=true) { application.openSaved(publication) }
                     }
                 }
             }
-        }
+        } }
         if (preferences.discovery.homeEnabled && recommendations.isNotEmpty()) item(key="discovery-recommendations") {
             HomeSection(if (personalized) strings[UiText.UI_RECOMMENDED_FOR_YOU] else strings[UiText.UI_EXPLORE_THE_CATALOGS],strings[UiText.UI_VIEW_SEARCH],{application.navigate(Destination.SEARCH)}) {
                 Text(if (personalized) strings[UiText.UI_BASED_ON_SELECTED_INTERESTS_AND_KNOWN_SUBJECTS_IN_LOCAL_READING_ACTIVITY] else strings[UiText.UI_GENERAL_CATALOG_DISCOVERY_NOT_PERSONALIZED],style=MaterialTheme.typography.caption)
-                LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                HomeCarousel {
                     items(recommendations,key={it.publication.id.resultKey()},contentType={"publication"}) { entry -> DiscoveryTile(entry,application,Modifier.width(144.dp)) { onlineDetail=entry } }
                 }
             }
         }
         if (added.isNotEmpty()) item(key="added") {
             HomeSection(strings[UiText.RECENTLY_ADDED],strings[UiText.VIEW_LIBRARY],{application.navigate(Destination.LIBRARY)}) {
-                LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                HomeCarousel {
                     items(added,key={it.id.resultKey()},contentType={"publication"}) { publication ->
                         HomeCover(remember(publication) { publication.displayPublication() },application.covers,progressById[publication.id],resume=false) { detail=publication;format=it }
                     }
                 }
             }
         }
+        // An empty library starts with the local file; optional catalogs follow.
+        if (nothingYet && !preferences.discovery.homeEnabled) firstImport(importAction,strings)
         if (preferences.discovery.homeEnabled) {
             online.rows.filter { it.genre != null }.forEach { row -> item(key="discovery-${row.key}") {
                 HomeSection(strings.status(row.title),strings[UiText.UI_VIEW_ALL],{application.discovery.browse(row.genre!!);application.navigate(Destination.SEARCH)}) {
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    HomeCarousel {
                         items(row.entries,key={it.publication.id.resultKey()},contentType={"publication"}) { entry -> DiscoveryTile(entry,application,Modifier.width(144.dp)) {onlineDetail=entry} }
                     }
                 }
@@ -129,18 +142,12 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
             item(key="discovery-notice") { Text(strings[UiText.UI_CATALOG_PRESENCE_IS_NOT_PERMISSION_TO_DOWNLOAD_OR_PROOF_OF_RIGHTS_IN_YOUR_COUNTR],style=MaterialTheme.typography.caption) }
         } else if (preferences.loaded && settings != null) item(key="discovery-opt-in") {
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(strings[UiText.UI_EXPLORE_BEYOND_YOUR_LIBRARY],style=MaterialTheme.typography.subtitle1)
+                Text(strings[UiText.UI_EXPLORE_BEYOND_YOUR_LIBRARY],style=MaterialTheme.typography.h6)
                 Text(strings[UiText.UI_ONLINE_CATALOGS_ARE_OPTIONAL_YOUR_LOCAL_HOME_WORKS_OFFLINE],style=MaterialTheme.typography.body2)
                 TextButton({settings.changeDiscovery(preferences.discovery.copy(homeEnabled=true))},Modifier.heightIn(min=48.dp)) {Text(strings[UiText.UI_EXPLORE_ONLINE_CATALOGS])}
             }
         }
-        if (library.entries.isEmpty() && history.entries.isEmpty() && !library.loading && !history.loading && !library.failed && !history.failed) item(key="empty") {
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(strings[UiText.UI_YOUR_NEXT_READ_STARTS_HERE],style=MaterialTheme.typography.h6)
-                Text(strings[UiText.UI_IMPORT_A_LOCAL_EPUB_COMIC_PDF_OR_TEXT_FILE_YOUR_BOOKS_AND_READING_POSITIONS_STAY])
-                if (importAction!=null) Button(importAction,Modifier.heightIn(min=48.dp)) { Text(strings[UiText.IMPORT_FILE]) }
-            }
-        }
+        if (nothingYet && preferences.discovery.homeEnabled) firstImport(importAction,strings)
         if ((library.loading || history.loading) && added.isEmpty() && continued.isEmpty()) item(key="loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         // History without a saved locator is not fabricated as a Continue tile.
         if (history.entries.isNotEmpty() && continued.isEmpty()) item(key="history-link") {
@@ -162,10 +169,35 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
 @Composable
 private fun HomeSection(title: String, action: String, open: () -> Unit, content: @Composable () -> Unit) {
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+        // Side by side, large text would break single words to make room for the action.
+        if (LocalDensity.current.fontScale > 1.3f) {
+            Text(title,style=MaterialTheme.typography.h6,modifier=Modifier.semantics {heading()})
+            TextButton(open,Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(0.dp)) {Text(action)}
+        } else Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
             Text(title,style=MaterialTheme.typography.h6,modifier=Modifier.weight(1f).semantics {heading()})
             TextButton(open,Modifier.heightIn(min=48.dp)) {Text(action)}
         }
         content()
+    }
+}
+
+/** Aligned with the page margin at rest; covers scroll to the window edge, not to an inner cut. */
+@Composable
+private fun HomeCarousel(content: LazyListScope.() -> Unit) {
+    LazyRow(Modifier.layout { measurable,constraints ->
+        val margin=16.dp.roundToPx()
+        val row=measurable.measure(constraints.offset(horizontal=2*margin))
+        layout((row.width-2*margin).coerceAtLeast(0),row.height) { row.place(-margin,0) }
+    },contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),content=content)
+}
+
+private fun LazyListScope.firstImport(importAction: (() -> Unit)?, strings: LocalizedStrings) = item(key="empty") {
+    ReadingPanel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            OpenBookMark(MaterialTheme.colors.onSurface,Modifier.size(40.dp))
+            Text(strings[UiText.UI_YOUR_NEXT_READ_STARTS_HERE],style=MaterialTheme.typography.h5)
+            Text(strings[UiText.UI_IMPORT_A_LOCAL_EPUB_COMIC_PDF_OR_TEXT_FILE_YOUR_BOOKS_AND_READING_POSITIONS_STAY],style=MaterialTheme.typography.body2)
+            if (importAction!=null) Button(importAction,Modifier.heightIn(min=48.dp)) { Text(strings[UiText.IMPORT_FILE]) }
+        }
     }
 }

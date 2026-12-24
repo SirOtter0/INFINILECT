@@ -75,7 +75,7 @@ internal fun LibraryChip(label: String, selected: Boolean, enabled: Boolean = tr
             color=if(selected) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface.copy(alpha=.06f),
             contentColor=if(selected) MaterialTheme.colors.onPrimary else MaterialTheme.colors.onSurface,
             modifier=Modifier.heightIn(min=40.dp).semantics {this.selected=selected}) {
-            Box(Modifier.padding(horizontal=12.dp,vertical=10.dp)) {Text(label,style=MaterialTheme.typography.caption,color=(if(selected) MaterialTheme.colors.onPrimary else MaterialTheme.colors.onSurface).copy(alpha=if(enabled) 1f else .6f))}
+            Box(Modifier.heightIn(min=40.dp).padding(horizontal=12.dp,vertical=10.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {Text(label,style=MaterialTheme.typography.caption,color=(if(selected) MaterialTheme.colors.onPrimary else MaterialTheme.colors.onSurface).copy(alpha=if(enabled) 1f else .6f))}
         }
     }
 }

@@ -81,8 +81,7 @@ internal fun PublicationCard(publication: Publication, source: String, progress:
                     Text(strings.sourceName(source), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.onSurface.copy(alpha = .72f))
                     if (progress != null) {
                         Text(strings.format(UiText.UI_1_S_READ, (progress.progression * 100).toInt()), style = MaterialTheme.typography.caption)
-                        LinearProgressIndicator(progress.progression.toFloat(), Modifier.fillMaxWidth().height(3.dp),
-                            backgroundColor = MaterialTheme.colors.onSurface.copy(alpha = .08f))
+                        ReadingPlace(progress.progression.toFloat(), Modifier.fillMaxWidth().height(8.dp))
                     }
                 }
             }
@@ -140,11 +139,9 @@ internal fun PublicationDetails(publication: Publication, source: String, format
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(displayed.title, style = MaterialTheme.typography.h5)
                                 if (displayed.authors.isNotEmpty()) Text(displayed.authors.joinToString("; "),style=MaterialTheme.typography.body2)
-                                if(formats.isNotEmpty()) Text(publicationFormat(formats),style=MaterialTheme.typography.caption)
-                                if(displayed.languages.isNotEmpty()) Text(displayed.languages.joinToString(", "),style=MaterialTheme.typography.caption)
                                 if(progress!=null) {
                                     Text(strings.format(UiText.UI_1_S_READ,(progress.progression*100).toInt()),style=MaterialTheme.typography.caption)
-                                    LinearProgressIndicator(progress.progression.toFloat(),Modifier.fillMaxWidth().height(3.dp),backgroundColor=MaterialTheme.colors.onSurface.copy(alpha=.12f))
+                                    ReadingPlace(progress.progression.toFloat(),Modifier.fillMaxWidth().height(12.dp))
                                 }
                             }
                         }
@@ -193,8 +190,8 @@ internal fun PublicationDetails(publication: Publication, source: String, format
 
 @Composable
 private fun DetailLine(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.caption,color=MaterialTheme.colors.onSurface.copy(alpha=.72f))
-        Text(value, style = MaterialTheme.typography.body2)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(.4f), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.onSurface.copy(alpha = .72f))
+        Text(value, Modifier.weight(.6f), style = MaterialTheme.typography.body2)
     }
 }

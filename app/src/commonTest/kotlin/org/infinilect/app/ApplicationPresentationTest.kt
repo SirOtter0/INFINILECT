@@ -44,4 +44,21 @@ class ApplicationPresentationTest {
             assertTrue(contrast(colors.error,colors.surface)>=4.5f)
         }
     }
+    @Test fun readingPanelAndSavedPlaceKeepContrastInBothThemes() {
+        fun contrast(a: Color,b: Color): Float { val x=a.luminance();val y=b.luminance();return (maxOf(x,y)+.05f)/(minOf(x,y)+.05f) }
+        val panel=applicationColors(true) // The panel is dark in both themes.
+        assertTrue(contrast(panel.onSurface,ReadingPalette.slate)>=4.5f); assertTrue(contrast(panel.primary,ReadingPalette.slate)>=4.5f)
+        // Graphical indicator: WCAG 3:1; the percentage is always available as text or state.
+        assertTrue(contrast(ReadingPalette.place,ReadingPalette.slate)>=3f); assertTrue(contrast(ReadingPalette.place,ReadingPalette.strip)>=3f)
+        assertTrue(contrast(ReadingPalette.place,panel.surface)>=3f)
+        val light=applicationColors(false)
+        for (paper in listOf(light.surface,light.background)) assertTrue(contrast(ReadingPalette.placeOnPaper,paper)>=3f)
+        for (ink in coverInks) assertTrue(contrast(Color.White,ink.cloth)>=4.5f)
+    }
+    @Test fun openBookFoldNeverConfusesStartedWithUntouchedOrNearlyWithFinished() {
+        assertEquals(0f,readingFold(0f,200f,4f)); assertEquals(200f,readingFold(1f,200f,4f)); assertEquals(100f,readingFold(.5f,200f,4f))
+        assertEquals(4f,readingFold(.001f,200f,4f)); assertEquals(196f,readingFold(.999f,200f,4f))
+        assertEquals(0f,readingFold(Float.NaN,200f,4f)); assertEquals(200f,readingFold(3f,200f,4f)); assertEquals(0f,readingFold(-1f,200f,4f))
+        assertEquals(3f,readingFold(.5f,6f,4f)) // Too narrow for two slivers: plain proportion.
+    }
 }

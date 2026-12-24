@@ -81,7 +81,9 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
         Column(Modifier.fillMaxSize()) {
             Surface(color = MaterialTheme.colors.background) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("INFINILECT", style = MaterialTheme.typography.subtitle1, modifier = Modifier.weight(1f))
+                    OpenBookMark(MaterialTheme.colors.onBackground, Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("INFINILECT", style = MaterialTheme.typography.h6.copy(fontSize = 19.sp, letterSpacing = 1.sp), modifier = Modifier.weight(1f))
                     importAction?.invoke()
                 }
             }
@@ -117,9 +119,10 @@ private fun NavigationItem(target: Destination, selected: Boolean, enabled: Bool
     Surface(modifier, shape = MaterialTheme.shapes.small,
         color = if (selected) MaterialTheme.colors.primary.copy(alpha = .12f) else MaterialTheme.colors.surface.copy(alpha = 0f)) {
         Box(Modifier.heightIn(min = 64.dp).selectable(selected, enabled = enabled, role = Role.Tab, onClick = click)
-            .semantics { contentDescription = strings.format(UiText.NAVIGATE_TO, label) }.padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = strings.format(UiText.NAVIGATE_TO, label) }.padding(horizontal = if (wide) 16.dp else 4.dp, vertical = 8.dp),
+            contentAlignment = if (wide) Alignment.CenterStart else Alignment.Center) {
             if (wide) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DestinationIcon(target,color);Text(label, style = MaterialTheme.typography.button)
+                DestinationIcon(target,color);Text(label, color = if (selected) color else MaterialTheme.colors.onSurface, style = MaterialTheme.typography.button)
             } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 DestinationIcon(target,color)
                 Text(label, color=color, style=MaterialTheme.typography.caption.copy(fontSize=12.sp, lineHeight=16.sp),
