@@ -115,6 +115,28 @@ class ModernComicInterfaceTest {
         }
         assertFalse(f.nodes().any{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text in listOf("Previous","Next","Hide")}==true})
     }}
+    private val windows=listOf(390 to 780,1280 to 800,640 to 240)
+    private fun Fixture.mouse(type:PointerEventType,at:Offset,frames:Int=24){scene.sendPointerEvent(type,at,type=PointerType.Mouse,timeMillis=test.testScheduler.currentTime);draw(frames)}
+    /** A hover label is a separate layer: covering its own button would swallow the click. */
+    @Test fun backAcceptsAMouseClickWhileItsHoverLabelIsShown()=runTest {
+        for((w,h)in windows)Fixture(this,w,h).use {f->
+            f.start();f.center();val back=assertNotNull(f.text("Back")).boundsInRoot.center
+            f.mouse(PointerEventType.Move,back,1);f.mouse(PointerEventType.Press,back,1);f.mouse(PointerEventType.Release,back)
+            assertEquals(1,f.exits,"Back ignored the mouse at ${w}x$h")
+        }
+    }
+    @Test fun hoverLabelsStayInsideTheWindowWithoutCoveringTheirButton()=runTest {
+        for((w,h)in windows)Fixture(this,w,h).use {f->
+            f.start();f.center()
+            for(label in listOf("Next","Settings","Back")) {
+                val button=assertNotNull(f.text(label)).boundsInRoot
+                f.mouse(PointerEventType.Move,button.center)
+                val shown=assertNotNull(f.nodes().firstOrNull{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text==label}==true},"$label label is shown at ${w}x$h").boundsInRoot
+                assertFalse(shown.overlaps(button),"$label label $shown covers its button $button at ${w}x$h")
+                assertTrue(shown.top>=0&&shown.left>=0&&shown.right<=w&&shown.bottom<=h,"$label label $shown leaves ${w}x$h")
+            }
+        }
+    }
     private fun Fixture.sheet()=nodes().first {it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Reader settings sheet")==true}
     @Test fun sheetOpensHalfExpandsCollapsesAndOutsideDismissesWithoutASeek()=runTest {Fixture(this).use {f->
         f.start();val before=f.reader.state.value;f.center();f.click("Reading mode");f.draw(24)
