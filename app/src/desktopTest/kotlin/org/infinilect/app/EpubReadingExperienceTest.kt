@@ -18,10 +18,12 @@ import org.infinilect.app.reader.epub.*
 import org.infinilect.core.*
 import java.awt.event.KeyEvent as AwtKeyEvent
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real shared Compose UI, semantics and touch/keyboard traces; virtual time only. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class EpubReadingExperienceTest {
+    @get:Rule val uiThread = UiThread()
     private val publication = PublicationId(SourceId("original"), "reading-experience")
     private val path = EpubEntryPath("OPS/chapter.xhtml")
     private val second = EpubEntryPath("OPS/garden.xhtml")

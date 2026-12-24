@@ -23,10 +23,13 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.test.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 /** Shared UI with original generated artwork; synthetic pointer/render clocks, no sleeps. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ModernComicInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private class Comic : PageDocument {
         override val publicationId=PublicationId(SourceId("original-fixture"),"pr30")
         override val progressId=ReadingProgressId(publicationId,"page-sequence",PublicationFormat.PAGES)

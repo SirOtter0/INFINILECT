@@ -10,9 +10,11 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.test.*
 import org.infinilect.app.ui.*
 import kotlin.test.*
+import org.junit.Rule
 
 @OptIn(ExperimentalComposeUiApi::class,InternalComposeUiApi::class,kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class OrganizationAnimationTest {
+    @get:Rule val uiThread = UiThread()
     @Test fun sharedAnimationsAreBoundedDoNotMoveTargetsAndHonorZeroMotionScale()=runTest {
         for(glyph in listOf(LibraryGlyph.HEART,LibraryGlyph.BOOKMARK)) for(dark in listOf(false,true)) for(motion in listOf(0f,1f)) {
             var active by mutableStateOf(false)

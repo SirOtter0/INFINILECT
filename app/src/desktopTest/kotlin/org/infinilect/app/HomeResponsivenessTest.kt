@@ -26,11 +26,13 @@ import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.*
+import org.junit.Rule
 
 /** Actual Home composables, synthetic metadata/art only, no network/native translation.
  * Software Skia on a Linux host is NOT an Android frame-time benchmark. Timing has no pass threshold. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class HomeResponsivenessTest {
+    @get:Rule val uiThread = UiThread()
     @Test fun discoveryMetadataCannotRebaseRowsWhenDifferentCardsEnterTheViewport() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val source = object : PublicationSource {

@@ -13,10 +13,12 @@ import kotlinx.coroutines.test.*
 import org.infinilect.app.reader.epub.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real reader UI + deterministic engine; headless Desktop, never device/native acceptance. */
 @OptIn(ExperimentalCoroutinesApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 class EpubTranslationInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private val path = EpubEntryPath("OPS/chapter.xhtml")
     private val id = PublicationId(SourceId("fixture"), "translation-ui")
     private inner class Document : EpubDocument {

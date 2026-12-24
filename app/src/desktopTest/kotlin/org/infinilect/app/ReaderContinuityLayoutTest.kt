@@ -17,10 +17,12 @@ import org.infinilect.app.reader.pdf.*
 import org.infinilect.app.progress.ProgressPersistence
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real presentation lifecycle/reflow with synthetic semantics and virtual clocks. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ReaderContinuityLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private class Scene(val scope: TestScope) : AutoCloseable {
         val scene = ImageComposeScene(700, 600, Density(1f), coroutineContext = StandardTestDispatcher(scope.testScheduler))
         var mounted by mutableStateOf(true)

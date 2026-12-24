@@ -16,11 +16,13 @@ import org.infinilect.app.reader.OpenPublicationState
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Shared Android-sized and Desktop-sized layouts in a real headless Compose scene.
  * This is UI/semantics evidence, not physical Android or native Desktop acceptance. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ApplicationInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     @Test fun readerProgressDoesNotRecomposeTheApplicationShell() = runTest {
         Fixture(this).use { f ->
             f.app.openSaved(PublicationSnapshot.from(f.source.books[0])); f.pump()

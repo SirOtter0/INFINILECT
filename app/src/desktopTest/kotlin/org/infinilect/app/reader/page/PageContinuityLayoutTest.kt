@@ -12,9 +12,12 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import kotlin.test.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class PageContinuityLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private class Fixture(val scope: TestScope) : AutoCloseable {
         val doc = TestPageDocument(12)
         val r = PageReaderController(doc, scope.backgroundScope, decoder = TestRasterDecoder(), decodeDispatcher = StandardTestDispatcher(scope.testScheduler))

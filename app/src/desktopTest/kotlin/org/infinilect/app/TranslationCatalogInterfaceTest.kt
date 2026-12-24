@@ -13,10 +13,12 @@ import org.infinilect.app.ui.*
 import org.infinilect.app.reader.epub.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real catalog metadata with a deterministic administration provider; no native/download claim. */
 @OptIn(ExperimentalComposeUiApi::class,ExperimentalCoroutinesApi::class)
 class TranslationCatalogInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private class Engine:EpubTranslationEngine {
         override val identity="original-catalog-test"
         override val unavailable:String?=null
