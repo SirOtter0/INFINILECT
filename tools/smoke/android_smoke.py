@@ -146,30 +146,48 @@ class Run:
         shell(f"am force-stop {APP}")
         self.launch()
 
+    def pick(self, name):
+        """Looks for a file in the folder the system picker shows, scrolling down to its end."""
+        w, h = self.size
+        last = None
+        for _ in range(8):
+            nodes = self.nodes()
+            hits = [n for n in nodes if n.text == name and n.area]
+            if hits:
+                self.touch(*hits[0].center, wait=2)
+                return True
+            seen = [n.text for n in nodes if n.text]
+            if seen == last:
+                break
+            last = seen
+            shell(f"input swipe {w // 2} {h * 3 // 4} {w // 2} {h * 2 // 5} 400")
+            time.sleep(.8)
+        return False
+
+    def reveal(self, *labels):
+        """Scrolls the current list until an element is on screen."""
+        w, h = self.size
+        for _ in range(6):
+            hit = self.has(*labels, limit=1)
+            if hit:
+                return hit
+            shell(f"input swipe {w // 2} {h * 3 // 4} {w // 2} {h * 2 // 5} 400")
+            time.sleep(1)
+        raise AssertionError(f"Not in the list: {labels}")
+
     def import_file(self, name):
         self.tap(self.s("import_file"))
         end = time.time() + 20
         while time.time() < end and not any("documentsui" in n.package for n in self.nodes()):
             time.sleep(.5)
-        w, h = self.size
-        opened = False
-        for attempt in range(10):
-            hits = [n for n in self.nodes() if n.text == name and n.area]
-            if hits:
-                self.touch(*hits[0].center, wait=2)
-                break
-            if not opened:
-                drawer = self.has("Show roots", limit=3)
-                if drawer:
-                    self.touch(*drawer.center)
-                    self.tap("Downloads", limit=6)
-                    time.sleep(1.5)
-                opened = True
-                continue
-            shell(f"input swipe {w // 2} {h * 3 // 4} {w // 2} {h * 2 // 5} 400")
-            time.sleep(.8)
-        else:
-            raise AssertionError(f"{name} is not listed by the document picker")
+        if not self.pick(name):
+            drawer = self.find("Show roots", limit=6)
+            self.touch(*drawer.center)
+            # The toolbar behind the drawer can carry the same title, higher on the screen.
+            rows = [n for n in self.nodes() if n.text == "Downloads" and n.area]
+            self.touch(*max(rows, key=lambda n: n.center[1]).center, wait=2)
+            if not self.pick(name):
+                raise AssertionError(f"{name} is not listed by the document picker")
         end = time.time() + 60
         while time.time() < end:
             nodes = self.nodes()
@@ -238,7 +256,6 @@ def main(apk, samples, out, language):
         r.tap(r.s("ui_double_page"))
         time.sleep(1.5)
         r.shot("comic-double")
-        r.middle()
         r.tap(r.s("ui_reading_mode"))
         r.tap(r.s("ui_single_page"))
         time.sleep(1.5)
@@ -299,7 +316,7 @@ def main(apk, samples, out, language):
     def destinations():
         r.go("library")
         r.shot("library", 2.5)
-        r.tap(r.s("ui_cover_for_1_s", "Marea alta"))
+        r.touch(*r.reveal(r.s("ui_cover_for_1_s", "Marea alta")).center)
         r.shot("details", 2)
         r.check("Details offer to continue", r.has(r.s("continue_reading")))
         r.tap(r.s("close"))
@@ -326,8 +343,25 @@ def main(apk, samples, out, language):
     r.step("dark theme", dark)
     r.home()
 
+    def started():
+        """Publications Home offers to continue, as announced to accessibility services."""
+        titles = ("Marea alta", "Moby-Dick", "Cuaderno de campo", "El cuervo")
+        labels = {r.s("ui_continue_1_s", t): t for t in titles}
+        w, h = r.size
+        found = set()
+        for _ in range(3):
+            nodes = [n for n in r.nodes() if n.area and n.desc in labels]
+            found |= {labels[n.desc] for n in nodes}
+            if not nodes:
+                break
+            y = nodes[0].center[1]
+            shell(f"input swipe {w * 8 // 10} {y} {w * 3 // 10} {y} 300")
+            time.sleep(.8)
+        return sorted(found)
+
     def restart():
         r.go("home")
+        memory["continue"] = started()
         shell("input keyevent 3")
         time.sleep(1.5)
         shell(f"am force-stop {APP}")
@@ -335,8 +369,10 @@ def main(apk, samples, out, language):
         r.find(r.s("navigate_to", r.s("home")), limit=60)
         image = r.shot("home-restarted", 2)
         r.check("The theme survives a restart", light(image) < 60, round(light(image)))
+        after = started()
+        r.check("Continue reading shows the same publications after a restart", after == memory["continue"], f"{after}, before {memory['continue']}")
         r.go("library")
-        r.tap(r.s("ui_cover_for_1_s", "Marea alta"))
+        r.touch(*r.reveal(r.s("ui_cover_for_1_s", "Marea alta")).center)
         r.tap(r.s("continue_reading"))
         time.sleep(3)
         page = r.page()
