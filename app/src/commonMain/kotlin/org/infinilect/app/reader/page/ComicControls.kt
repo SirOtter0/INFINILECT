@@ -67,9 +67,13 @@ private fun ComicGlyph(glyph: Glyph, reverse: Boolean = false) {
 @Composable
 internal fun ComicAction(label: String, enabled: Boolean = true, onClick: () -> Unit, icon: @Composable () -> Unit) {
     val position = remember { object : PopupPositionProvider {
-        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
-            IntOffset((anchorBounds.center.x-popupContentSize.width/2).coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0)),
-                (anchorBounds.top-popupContentSize.height-8).coerceIn(0,(windowSize.height-popupContentSize.height).coerceAtLeast(0)))
+        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+            // The label must not cover its button, or it swallows the click: use the space below in the top bar.
+            val above = anchorBounds.top-popupContentSize.height-8
+            val y = if(above>=0) above else anchorBounds.bottom+8
+            return IntOffset((anchorBounds.center.x-popupContentSize.width/2).coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0)),
+                y.coerceIn(0,(windowSize.height-popupContentSize.height).coerceAtLeast(0)))
+        }
     } }
     BasicTooltipBox(positionProvider=position, state=rememberBasicTooltipState(), focusable=false,
         tooltip={Surface(shape=MaterialTheme.shapes.small){Text(label,Modifier.padding(8.dp))}}) {
