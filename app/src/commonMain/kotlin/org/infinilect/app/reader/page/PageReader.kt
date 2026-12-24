@@ -140,6 +140,12 @@ internal fun modeLabel(mode: PageReadingMode) = when (mode) {
     PageReadingMode.WEBTOON -> "Webtoon"
 }
 
+/** What the canvas currently shows, for gestures that can outlive one page. */
+private class ShownSpread(var spread: PageSpread, var transform: PageTransform, var fit: PageSpreadFit, var viewport: Size, var panAtFit: Boolean) {
+    var zoom: Float get() = transform.zoom; set(value) { transform.zoom = value }
+    var pan: Offset get() = transform.pan; set(value) { transform.pan = value }
+}
+
 @Composable
 internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, bitmaps: Map<Int, ImageBitmap>, failedConversions: Set<Int>, transform: PageTransform, modifier: Modifier) {
     val strings = LocalAppStrings.current
@@ -191,6 +197,8 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
         val fit = fitPageSpread(current.indices.map { reader.document.pages[it].dimensions }, viewport,
             with(density) { PAGE_SPREAD_GUTTER_DP.dp.toPx() }, state.settings.fit)
         val panAtFit = fit.size.width > viewport.width + .5f || fit.size.height > viewport.height + .5f
+        val shown = remember { ShownSpread(current, transform, fit, viewport, panAtFit) }
+        SideEffect { shown.spread = current; shown.transform = transform; shown.fit = fit; shown.viewport = viewport; shown.panAtFit = panAtFit }
         // A resized canvas retires callbacks from the previous spatial presentation.
         DisposableEffect(reader, width, maxHeight) { transform.reset(); reader.presentationChanged(); onDispose {} }
         Box(Modifier.fillMaxSize().pointerInput(reader, transform, width, maxHeight, fit, scrub != null) {
@@ -217,12 +225,22 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                 CustomAccessibilityAction(strings[UiText.UI_ZOOM_OR_RESET]) { reader.cancelTransition();transform.resetTap()
                     val next=comicDoubleTapZoom(zoom,pan,Offset(viewport.width/2,viewport.height/2),fit.size,viewport)
                     zoom=next.zoom;pan=next.pan;true })
-        }.pointerInput(reader, transform, width, maxHeight, fit, scrub != null) {
+        }.pointerInput(reader, state.settings, width, maxHeight, scrub != null) {
+          // Not keyed by page: a restart when the turn settles would drop a tap whose finger
+          // is still down. These names follow the page that is shown while the gesture runs.
+          val current by shown::spread
+          val transform by shown::transform
+          val fit by shown::fit
+          val viewport by shown::viewport
+          val panAtFit by shown::panAtFit
+          var zoom by shown::zoom
+          var pan by shown::pan
           coroutineScope {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 if (scrub != null) return@awaitEachGesture
                 transform.tapJob?.cancel()
+                val pageAtDown = reader.state.value.position.index
                 var releasedAt = down.uptimeMillis
                 val velocity = VelocityTracker().also { it.addPosition(down.uptimeMillis, down.position) }
                 var horizontal = 0f
@@ -257,6 +275,11 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                     }
                     if (event.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) moved = true
                     if(moved) {transform.tapJob?.cancel();transform.doubleTap.clear()}
+                    if (reader.state.value.position.index != pageAtDown) {
+                        // Only a tap survives a page change; a drag or pinch belonged to the old page.
+                        dragTicket?.let { reader.returnTransition(it) }; dragTicket = null
+                        continue
+                    }
                     val factor = event.calculateZoom()
                     val delta = event.calculatePan()
                     if (multiplePointers) {
@@ -311,10 +334,13 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                     val action = pageTapAction(fraction, reader.state.value.settings.mode)
                     if(transform.tapAnchor!=current.anchor)transform.doubleTap.clear()
                     transform.tapAnchor=current.anchor
-                    val second = transform.doubleTap.matches(down.position,down.uptimeMillis,viewConfiguration.doubleTapMinTimeMillis,
+                    // A finished turn may not be composed yet; its new page always starts at fit.
+                    val composed = current.anchor == reader.state.value.position.index
+                    val tapZoom = if (composed) zoom else 1f
+                    val second = composed && transform.doubleTap.matches(down.position,down.uptimeMillis,viewConfiguration.doubleTapMinTimeMillis,
                         viewConfiguration.doubleTapTimeoutMillis,viewConfiguration.touchSlop*2)
                     val artwork = sourceStamp != null && comicArtworkContains(down.position,fit.size,viewport,zoom,pan)
-                    val zoomIntent = artwork && (second || comicZoomTapIntent(action,zoom,releasedAt-down.uptimeMillis))
+                    val zoomIntent = artwork && (second || comicZoomTapIntent(action,tapZoom,releasedAt-down.uptimeMillis))
                     if (zoomIntent || action == PageTapAction.CONTROLS) {
                         val double = transform.doubleTap.tap(down.position,down.uptimeMillis,releasedAt,viewConfiguration.doubleTapMinTimeMillis,
                             viewConfiguration.doubleTapTimeoutMillis,viewConfiguration.touchSlop*2)
@@ -330,7 +356,7 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                             while(elapsed < viewConfiguration.doubleTapTimeoutMillis*1_000_000)elapsed=withFrameNanos { it }-start
                             transform.doubleTap.clear();reader.toggleControls()
                         }
-                    } else if(action != null && zoom == 1f) {
+                    } else if(action != null && tapZoom == 1f) {
                         transform.resetTap();reader.tap(fraction);reader.hideControls()
                     }
                 }

@@ -433,6 +433,43 @@ class PageSpreadLayoutTest {
         await(reader.state.value.position.index)
         assertNull(reader.state.value.transition)
     }
+    /** Holds a finger on the next-page side while an ordinary turn settles under it. */
+    private fun Fixture.pressUntilTurnEnds(mode: PageReadingMode, at: Offset): Int {
+        reader.mode(mode); await(0); draw(); reader.next()
+        var frames = 0
+        while (kotlin.math.abs(reader.state.value.transition?.offset ?: 1f) < .8f && frames++ < 200) draw(1)
+        assertEquals(PageTransitionPhase.SETTLING, reader.state.value.transition?.phase)
+        touch(PointerEventType.Press, at, 5000)
+        frames = 0
+        while (reader.state.value.transition != null && frames++ < 200) draw(1)
+        draw(1); assertNull(reader.state.value.transition)
+        return reader.state.value.position.index
+    }
+    @Test fun sideTapHeldAcrossTheEndOfATurnAdvancesExactlyOnce() {
+        for (layout in PageLayout.entries) for (mode in listOf(PageReadingMode.PAGED_LTR, PageReadingMode.PAGED_RTL)) Fixture().use { f ->
+            f.reader.layout(layout)
+            val at = Offset(f.width * if (mode == PageReadingMode.PAGED_LTR) .9f else .1f, f.height / 2f)
+            assertEquals(1, f.pressUntilTurnEnds(mode, at))
+            f.touch(PointerEventType.Release, at, 5080)
+            val target = if (layout == PageLayout.DOUBLE) 3 else 2
+            f.await(target); f.draw(40)
+            assertEquals(target, f.reader.state.value.position.index); assertNull(f.reader.state.value.transition)
+        }
+    }
+    @Test fun dragHeldAcrossTheEndOfATurnNeitherMovesNorTurnsTheNewPage() {
+        for (mode in listOf(PageReadingMode.PAGED_LTR, PageReadingMode.PAGED_RTL)) Fixture().use { f ->
+            f.reader.layout(PageLayout.DOUBLE)
+            val sign = if (mode == PageReadingMode.PAGED_LTR) -1 else 1
+            val at = Offset(f.width * if (sign < 0) .9f else .1f, f.height / 2f)
+            assertEquals(1, f.pressUntilTurnEnds(mode, at))
+            val before = assertNotNull(f.artwork(1)).positionInRoot
+            val end = at + Offset(sign * f.width * .4f, 0f)
+            f.touch(PointerEventType.Move, end, 5040); f.draw()
+            assertNull(f.reader.state.value.transition); assertEquals(before, assertNotNull(f.artwork(1)).positionInRoot)
+            f.touch(PointerEventType.Release, end, 5080); f.draw(40)
+            assertNull(f.reader.state.value.transition); assertEquals(1, f.reader.state.value.position.index)
+        }
+    }
     @Test fun sparseFastTouchAtEitherEdgeTurnsOnceInBothLayoutsAndReadingDirections() {
         for (layout in PageLayout.entries) for (mode in listOf(PageReadingMode.PAGED_LTR, PageReadingMode.PAGED_RTL))
             for (next in listOf(false, true)) for (moveEvent in listOf(false, true)) Fixture().use { f ->
