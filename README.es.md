@@ -1,20 +1,51 @@
 <div align="center">
-  <img src="desktopApp/src/main/resources/icons/book.png" width="112" height="112" alt="Logotipo de libro abierto de INFINILECT">
+  <img src="desktopApp/src/main/resources/icons/book.png" width="96" height="96" alt="Logotipo de libro abierto de INFINILECT">
   <h1>INFINILECT</h1>
+  <p>Un lector de código abierto para libros, cómics y documentos en Android y Desktop.</p>
+  <p><a href="README.md">English</a> · <b>Español</b> · <a href="README.ca.md">Català</a></p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/home-dark.es.webp">
+    <img src="docs/media/home-light.es.webp" width="860" alt="Inicio de INFINILECT en Desktop: un cómic para continuar en la página 11 de 24, seguido de portadas de libros y cómics añadidos hace poco">
+  </picture>
 </div>
 
-[English](README.md) · [Español](README.es.md) · [Català](README.ca.md)
-
-INFINILECT es un lector de código abierto para libros, cómics y documentos en Android y Desktop. Importa archivos propios o busca publicaciones disponibles legalmente en los catálogos compatibles.
+Importa archivos propios o busca publicaciones disponibles legalmente en los catálogos compatibles.
 
 **v0.1.0 es un candidato de lanzamiento.** Android requiere API 26 (Android 8.0) o posterior. La distribución portátil Windows x64 se ha abierto en Windows 11. Ubuntu y Windows Server han pasado las pruebas y el empaquetado automatizados. Quedan pendientes la aceptación física en Android, el protocolo completo de Windows y la validación gráfica de Linux. macOS sigue sin validar.
 
 ## Lectura y organización
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/tour-still.es.webp">
+  <img align="right" src="docs/media/tour.es.webp" width="260" alt="Animación en formato de teléfono: abrir un cómic desde la Biblioteca, continuar en la página 11, pasar dos páginas y elegir el modo de lectura">
+</picture>
+
 - Importa TXT en UTF-8, EPUB compatible, CBZ de imágenes y PDF admitidos.
 - Conserva en local la biblioteca, el historial y las posiciones de lectura. Organiza las obras con favoritos, etiquetas y estados de lectura.
 - Descarga obras elegibles para leer sin conexión. Una entrada de biblioteca guarda metadatos. La descarga explícita conserva una copia para leer.
 - Usa la interfaz en inglés, español o catalán.
+
+### Cómics
+
+CBZ de derecha a izquierda, de izquierda a derecha, vertical o webtoon, con página única o doble.
+
+### Libros
+
+EPUB con tamaño de letra, interlineado, márgenes y tema ajustables.
+
+### Documentos
+
+PDF página a página y TXT como texto continuo.
+
+<br clear="all">
+
+<p align="center">
+  <img src="docs/media/comic.es.webp" width="31%" alt="Página de cómic en formato de teléfono con la barra de páginas y los controles de lectura">
+  <img src="docs/media/epub.es.webp" width="31%" alt="Capítulo de un EPUB en tema oscuro con índice, ajustes de texto y controles de capítulo">
+  <img src="docs/media/pdf.es.webp" width="31%" alt="Primera página de un PDF ilustrado en formato de teléfono">
+</p>
+
+Estas imágenes se generan a partir de la interfaz de la aplicación, con ilustraciones originales y títulos de dominio público. No son capturas de un dispositivo. [Cómo se hacen](docs/media/README.md)
 
 ## Fuentes de contenido
 

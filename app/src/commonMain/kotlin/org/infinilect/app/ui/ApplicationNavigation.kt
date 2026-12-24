@@ -8,6 +8,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,8 +76,12 @@ private fun compactNavigationWeights(width: androidx.compose.ui.unit.Dp): List<F
 internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate: (Destination) -> Unit,
     importAction: (@Composable (labelled: Boolean) -> Unit)? = null, onEscape: () -> Boolean = { false }, content: @Composable () -> Unit) {
     val rootFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { rootFocus.requestFocus() }
-    BoxWithConstraints(Modifier.fillMaxSize().focusRequester(rootFocus).onPreviewKeyEvent {
+    var focused by remember { mutableStateOf(false) }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    // A focused control can leave the screen, such as a dismissed card. Without a focus
+    // owner the shortcuts below would stay silent until the next click.
+    LaunchedEffect(focused, windowFocused) { if (!focused && windowFocused) rootFocus.requestFocus() }
+    BoxWithConstraints(Modifier.fillMaxSize().focusRequester(rootFocus).onFocusChanged { focused = it.hasFocus }.onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown && it.key == Key.Escape && onEscape()) return@onPreviewKeyEvent true
         val target = when (it.key) { Key.One -> Destination.HOME; Key.Two -> Destination.LIBRARY; Key.Three -> Destination.HISTORY; Key.Four -> Destination.SEARCH; Key.Five -> Destination.SETTINGS; else -> null }
         if (!busy && it.type == KeyEventType.KeyDown && it.isAltPressed && target != null) { navigate(target); true } else false

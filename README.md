@@ -1,20 +1,51 @@
 <div align="center">
-  <img src="desktopApp/src/main/resources/icons/book.png" width="112" height="112" alt="INFINILECT open-book logo">
+  <img src="desktopApp/src/main/resources/icons/book.png" width="96" height="96" alt="INFINILECT open-book logo">
   <h1>INFINILECT</h1>
+  <p>An open-source reader for books, comics and documents on Android and Desktop.</p>
+  <p><b>English</b> · <a href="README.es.md">Español</a> · <a href="README.ca.md">Català</a></p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/home-dark.en.webp">
+    <img src="docs/media/home-light.en.webp" width="860" alt="INFINILECT Home on Desktop: a comic to continue at page 11 of 24, followed by covers of recently added books and comics">
+  </picture>
 </div>
 
-[English](README.md) · [Español](README.es.md) · [Català](README.ca.md)
-
-INFINILECT is an open-source reader for books, comics and documents on Android and Desktop. Import files you own or search supported catalogs for legally available publications.
+Import files you own or search supported catalogs for legally available publications.
 
 **v0.1.0 is a release candidate.** Android requires API 26 (Android 8.0) or later. A portable Windows x64 build has opened successfully on Windows 11. Ubuntu and Windows Server have passed automated tests and packaging. Physical Android acceptance, the full Windows checklist and Linux desktop acceptance are pending. macOS remains unvalidated.
 
 ## Read and organize
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/tour-still.en.webp">
+  <img align="right" src="docs/media/tour.en.webp" width="260" alt="Animation of the phone layout: open a comic from the Library, continue at page 11, turn two pages and choose the reading mode">
+</picture>
+
 - Import UTF-8 TXT, compatible EPUB, image-based CBZ and supported PDF files.
 - Keep a local library, history and reading positions. Organize entries with favorites, tags and reading status.
 - Download eligible works for offline reading. A library entry alone saves metadata, while an explicit download retains a reading copy.
 - Use the interface in English, Spanish or Catalan.
+
+### Comics
+
+CBZ from right to left, left to right, vertical or webtoon, with single or double pages.
+
+### Books
+
+EPUB with adjustable text size, line spacing, margins and theme.
+
+### Documents
+
+PDF page by page, and TXT as continuous text.
+
+<br clear="all">
+
+<p align="center">
+  <img src="docs/media/comic.en.webp" width="31%" alt="Comic page in the phone layout with the page slider and reading controls">
+  <img src="docs/media/epub.en.webp" width="31%" alt="EPUB chapter in the dark theme with contents, text settings and chapter controls">
+  <img src="docs/media/pdf.en.webp" width="31%" alt="First page of an illustrated PDF in the phone layout">
+</p>
+
+These images are rendered from the application interface with original artwork and public-domain titles. They are not device captures. [How they are made](docs/media/README.md)
 
 ## Content sources
 

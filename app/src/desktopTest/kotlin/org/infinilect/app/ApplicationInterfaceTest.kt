@@ -308,6 +308,16 @@ class ApplicationInterfaceTest {
             f.app.back();f.pump();assertEquals(Destination.HISTORY,f.app.destination.value)
         }
     }
+    @Test fun desktopKeyboardDestinationsSurviveTheFocusedControlLeavingTheScreen() = runTest {
+        Fixture(this,1280,800,firstRun=true).use { f ->
+            // A real click moves the focus to the button, which then disappears with its card.
+            val at=f.nodes().last {f.has(it,"Set up later")}.boundsInRoot.center
+            f.scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press,at);f.pump()
+            f.scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release,at);f.pump()
+            assertFalse(f.visible("Set up later"))
+            f.scene.sendKeyEvent(KeyEvent(Key.Two,KeyEventType.KeyDown,isAltPressed=true));f.pump();assertEquals(Destination.LIBRARY,f.app.destination.value)
+        }
+    }
     @Test fun desktopKeyboardDestinationsAndEscapeDetailsRemainAccessible() = runTest {
         Fixture(this,1280,800).use { f ->
             f.scene.sendKeyEvent(KeyEvent(Key.Five,KeyEventType.KeyDown,isAltPressed=true));f.pump()

@@ -1,20 +1,51 @@
 <div align="center">
-  <img src="desktopApp/src/main/resources/icons/book.png" width="112" height="112" alt="Logotip de llibre obert d'INFINILECT">
+  <img src="desktopApp/src/main/resources/icons/book.png" width="96" height="96" alt="Logotip de llibre obert d'INFINILECT">
   <h1>INFINILECT</h1>
+  <p>Un lector de codi obert per a llibres, còmics i documents a Android i Desktop.</p>
+  <p><a href="README.md">English</a> · <a href="README.es.md">Español</a> · <b>Català</b></p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/home-dark.ca.webp">
+    <img src="docs/media/home-light.ca.webp" width="860" alt="Inici d'INFINILECT a Desktop: un còmic per continuar a la pàgina 11 de 24, seguit de portades de llibres i còmics afegits fa poc">
+  </picture>
 </div>
 
-[English](README.md) · [Español](README.es.md) · [Català](README.ca.md)
-
-INFINILECT és un lector de codi obert per a llibres, còmics i documents a Android i Desktop. Importa fitxers propis o cerca publicacions disponibles legalment als catàlegs compatibles.
+Importa fitxers propis o cerca publicacions disponibles legalment als catàlegs compatibles.
 
 **v0.1.0 és un candidat de llançament.** Android requereix l'API 26 (Android 8.0) o posterior. La distribució portable per a Windows x64 s'ha obert a Windows 11. Ubuntu i Windows Server han superat les proves i l'empaquetament automatitzats. Queden pendents l'acceptació física a Android, el protocol complet de Windows i la validació gràfica de Linux. macOS encara està pendent de validació.
 
 ## Lectura i organització
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/tour-still.ca.webp">
+  <img align="right" src="docs/media/tour.ca.webp" width="260" alt="Animació en format de telèfon: obrir un còmic des de la Biblioteca, continuar a la pàgina 11, passar dues pàgines i triar el mode de lectura">
+</picture>
+
 - Importa TXT en UTF-8, EPUB compatible, CBZ amb imatges i PDF admesos.
 - Conserva la biblioteca, l'historial i les posicions de lectura al dispositiu. Organitza les obres amb preferits, etiquetes i estats de lectura.
 - Baixa obres elegibles per llegir sense connexió. Una entrada de biblioteca desa metadades. La baixada explícita conserva una còpia per llegir.
 - Fes servir la interfície en anglès, castellà o català.
+
+### Còmics
+
+CBZ de dreta a esquerra, d'esquerra a dreta, vertical o webtoon, amb pàgina única o doble.
+
+### Llibres
+
+EPUB amb mida de lletra, interlineat, marges i tema ajustables.
+
+### Documents
+
+PDF pàgina a pàgina i TXT com a text continu.
+
+<br clear="all">
+
+<p align="center">
+  <img src="docs/media/comic.ca.webp" width="31%" alt="Pàgina de còmic en format de telèfon amb la barra de pàgines i els controls de lectura">
+  <img src="docs/media/epub.ca.webp" width="31%" alt="Capítol d'un EPUB en tema fosc amb índex, opcions de text i controls de capítol">
+  <img src="docs/media/pdf.ca.webp" width="31%" alt="Primera pàgina d'un PDF il·lustrat en format de telèfon">
+</p>
+
+Aquestes imatges es generen a partir de la interfície de l'aplicació, amb il·lustracions originals i títols de domini públic. No són captures d'un dispositiu. [Com es fan](docs/media/README.md)
 
 ## Fonts de contingut
 
