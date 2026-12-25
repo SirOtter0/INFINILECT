@@ -62,7 +62,8 @@ returns a secondary destination to Home. Root Back retains system exit behavior.
 On Desktop every vertically scrolling screen, panel and reader uses the same
 `DesktopScrollbar`. It appears while something scrolls or while the mouse is within
 32 dp of the right edge, can be dragged, hides about a second later and never shows when
-everything fits. Only the mouse can take it: a touch at the edge still belongs to the page.
+everything fits. Pressing its 12 dp takes the bar and never turns the page; the rest of the
+right side still does. Compose Desktop reports touch screens as a mouse, so they do the same.
 In an EPUB it covers the whole chapter, including the part that is not loaded yet.
 Android composes only the content.
 

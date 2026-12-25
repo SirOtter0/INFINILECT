@@ -85,7 +85,7 @@ private fun Scrollbar(state: ScrollableState, near: State<Boolean>, window: Scro
     val scrolls by remember(state) { derivedStateOf { state.canScrollForward || state.canScrollBackward } }
     val reached = near.value || dragged
     AnimatedVisibility((reached || moving) && scrolls, enter = fadeIn(), exit = fadeOut()) {
-        // Only the mouse takes the bar. Touches at the edge still belong to the page below.
+        // While it only shows the position, whatever is below still gets every press.
         if (!reached) Box(Modifier.fillMaxHeight().width(scrollbarStyle.thickness).thumb(adapter))
         // The wheel keeps working over the bar, and pressing it is never a click on the page.
         else Box(Modifier.fillMaxHeight().clearAndSetSemantics {}.consumePresses().scrollable(state, Orientation.Vertical, reverseDirection = true)) {
