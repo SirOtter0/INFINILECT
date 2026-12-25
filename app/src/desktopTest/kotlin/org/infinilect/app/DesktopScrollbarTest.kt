@@ -2,6 +2,7 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -142,13 +143,18 @@ class DesktopScrollbarTest {
         override suspend fun toc(document: EpubDocument) = emptyList<EpubTocEntry>()
     }
     private fun passage(index: Int) = "Original page ${index.toString().padStart(4, '0')} — A simple original reading passage."
-    private suspend fun TestScope.epubReader(blocks: Int, test: suspend (Scene, EpubReaderController, Store) -> Unit) {
+    private suspend fun TestScope.epubReader(blocks: Int, events: MutableList<String> = mutableListOf(), test: suspend (Scene, EpubReaderController, Store) -> Unit) {
         val (doc, parser) = epub(blocks); val store = Store()
         val writer = ProgressPersistence(store, StandardTestDispatcher(testScheduler)) { 10 }
         val reader = EpubReaderController(doc, ReadingProgressId(publication, "epub", PublicationFormat.EPUB), backgroundScope, parser, writer)
         try {
             reader.initialize(null)
-            Scene(this) { EpubReader(reader, false, {}, "Back") }.use { test(it, reader, store) }
+            Scene(this) {
+                Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                    events += "${event.type} " + event.changes.joinToString { "${it.type} ${it.position} at ${it.uptimeMillis} pressed ${it.pressed} consumed ${it.isConsumed}" }
+                } } }) { EpubReader(reader, false, {}, "Back") }
+            }.use { test(it, reader, store) }
         } finally { reader.close(); writer.close(); writer.awaitClosed() }
     }
     @Test fun draggingTheEpubBarSavesTheNewReadingPosition() = runTest {
@@ -166,13 +172,35 @@ class DesktopScrollbarTest {
         }
     }
     @Test fun touchingTheEdgeTurnsThePageAlthoughTheBarIsStillVisible() = runTest {
-        epubReader(100) { f, _, _ ->
-            f.wheel(Offset(500f, 300f), 1f); f.advance(300); assertTrue(f.barVisible())
-            val before = f.position(); val at = Offset(f.edge, 300f)
+        val report = StringBuilder()
+        if (!edgeTap("wheel", report) { it.wheel(Offset(500f, 300f), 1f); it.advance(300); assertTrue(it.barVisible()) }) fail(buildString {
+            append("A tap at the right side goes on reading")
+            // Only Windows fails here. Until its cause is known, say which other taps work.
+            edgeTap("again", report) { it.wheel(Offset(500f, 300f), 1f); it.advance(300) }
+            edgeTap("still", report) {}
+            edgeTap("later", report) { it.wheel(Offset(500f, 300f), 1f); it.advance(5000) }
+            edgeTap("inside", report, x = 900f) { it.wheel(Offset(500f, 300f), 1f); it.advance(300) }
+            edgeTap("moved", report) { it.move(Offset(500f, 300f)); it.advance(300) }
+            edgeTap("scrolled", report) { it.scroller().config[SemanticsActions.ScrollBy].action!!.invoke(0f, 30f); it.advance(300) }
+            append(report)
+        })
+    }
+    private suspend fun TestScope.edgeTap(name: String, report: StringBuilder, x: Float = 996f, prepare: (Scene) -> Unit): Boolean {
+        var turned = false
+        val events = mutableListOf<String>()
+        epubReader(100, events) { f, reader, _ ->
+            prepare(f)
+            events.clear()
+            val before = f.position(); val at = Offset(x, 300f)
+            val items = f.scroller().children.map { it.boundsInRoot }.filter { it.height > 0 }.take(2)
             f.touch(PointerEventType.Press, at); f.advance(50)
+            val loading = reader.loading.value
             f.touch(PointerEventType.Release, at); f.advance(500)
-            assertTrue(f.position() > before + 300, "A tap at the right side goes on reading")
+            turned = f.position() > before + 300
+            val labels = f.nodes().flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+            report.append("\n$name: $before -> ${f.position()}, loading $loading, items $items, labels $labels, events $events")
         }
+        return turned
     }
     @Test fun theEpubBarCoversTheWholeChapterAndNotOnlyItsLoadedParagraphs() = runTest {
         epubReader(3001) { f, reader, _ ->
