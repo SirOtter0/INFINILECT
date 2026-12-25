@@ -11,6 +11,8 @@ import org.infinilect.app.media.rasterDimensions
 import org.infinilect.app.diagnostics.AndroidPerformanceTrace
 import org.infinilect.app.media.Raster
 
+internal actual val coverEntries: Int = CoverPolicy.ENTRIES
+
 internal actual suspend fun decodeCoverThumbnail(bytes: ByteArray, mediaType: String): Raster = withContext(Dispatchers.IO) {
         val (width, height) = AndroidPerformanceTrace.section("Infinilect.cover.preflight") {
             rasterDimensions(bytes, mediaType, currentCoroutineContext().job)

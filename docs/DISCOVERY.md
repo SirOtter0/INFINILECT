@@ -129,8 +129,8 @@ Explicit budgets:
   fields are independently capped/ignored when malformed; identity and acquisition
   fields stay strict. Existing HTTP/JSON size/depth, cancellation and URL bounds
   still apply (Gutenberg1MiB, Archive2MiB); no security parser limit is increased.
-- Existing cover owner: 24 combined lease/cache/pending slots, one decode/conversion,
-  thumbnails≤192×288; ≤5,308,416 bytes cached RGBA bitmap payload, plus one transient
+- Existing cover owner: 24 combined lease/cache/pending slots (96 on Desktop), one decode/conversion,
+  thumbnails≤192×288; ≤5,308,416 bytes cached RGBA bitmap payload (≤21,233,664 on Desktop), plus one transient
   bounded raster/conversion. No extra bitmap cache or private disk content cache.
 - Gutenberg remembers at most100 advertised thumbnail declarations. HTTPS exact
   `www.gutenberg.org/cache/epub/<id>/pg<id>.cover.{medium,small}.jpg` only for that

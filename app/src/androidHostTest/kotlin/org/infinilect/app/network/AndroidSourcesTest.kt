@@ -71,4 +71,13 @@ class AndroidSourcesTest {
             assertEquals("INFINILECT/0.0.1-SNAPSHOT (+https://github.com/SirOtter0/INFINILECT/issues)",PROJECT_USER_AGENT)
         } finally { sources.close(); sources.close(); directory.toFile().deleteRecursively() }
     }
+    @Test fun androidKeepsItsCoverBudget() = runBlocking<Unit> {
+        val directory = java.nio.file.Files.createTempDirectory("infinilect-android-covers")
+        val sources = createApplicationSources(directory.toFile())
+        try {
+            val covers = assertNotNull(sources.covers)
+            repeat(30) { covers.acquire(PublicationId(SourceId("original"), "book-$it")) }
+            assertEquals(24, covers.retainedEntries())
+        } finally { sources.close(); directory.toFile().deleteRecursively() }
+    }
 }

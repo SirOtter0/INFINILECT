@@ -220,15 +220,17 @@ or unsupported images safely use the fallback, rather than relaxing reader limit
 
 ### Thumbnail ownership and budgets
 
-One application-owned LRU is shared by Home, Library, History and details. It has **24 slots**,
+One application-owned LRU is shared by Home, Library, History and details. It has **24 slots
+on Android and 96 on Desktop**, where a maximized window shows far more covers,
 including negative, pending and visible/pinned entries. Leases share the same
 bitmap; no bitmap is copied for a second screen. If every slot is pinned, extra
-visible items use the typographic fallback until revisited. Old unleased slots are
+visible items use the typographic fallback and wait, without artwork, for the first slot that
+becomes free. Old unleased slots are
 evicted and their artwork flows cleared; revisiting recent positive/negative results
 avoids archive parsing. Expired leases cannot pin evicted bitmap references.
 
-One load/decode/conversion job runs at a time, with at most 24 bounded entries
-awaiting work and a 10-second load timeout. Leaving the viewport cancels unused
+One load/decode/conversion job runs at a time, with at most one bounded entry
+per slot awaiting work and a 10-second load timeout. Leaving the viewport cancels unused
 work; identity checks discard invalidated/obsolete results. App close cancels and
 joins work, clears artwork references before releasing the private import owner.
 Local SHA-based identities naturally separate changed payloads/publications.
@@ -238,7 +240,7 @@ Desktop decodes the source once, already bounded to 1,048,576 pixels, and averag
 that fine line art and lettering stay legible; portrait artwork uses the whole budget (an
 800×1200 cover becomes 192×288 instead of 100×150). That transient source is released
 before the next job. Both stay within **192×288 / 55,296 pixels per thumbnail**. Maximum cache-held RGBA artwork is
-**5,308,416 bytes (~5.06 MiB)**. This is retained bitmap payload, not total process
+**5,308,416 bytes (~5.06 MiB)** on Android and **21,233,664 bytes (20.25 MiB)** on Desktop. This is retained bitmap payload, not total process
 heap/native memory: the one in-flight job also owns ≤2 MiB encoded image bytes,
 small bounded ZIP/OPF metadata, a transient raster and conversion/native buffers.
 Existing ZIP metadata (≤512 entries), XML (≤1 MiB) and import (≤32 MiB streamed hash)
