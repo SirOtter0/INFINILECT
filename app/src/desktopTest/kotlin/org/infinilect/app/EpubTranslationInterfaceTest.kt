@@ -83,6 +83,22 @@ class EpubTranslationInterfaceTest {
             assertEquals(1, parser.calls)
         } finally { scene.close(); reader.close(); service.close() }
     }
+    @Test fun altGrDoesNotTranslateTheSelectionButAltStillDoes() = runTest {
+        val service = EpubTranslationService(Engine()).also { it.defaultLanguage.value = "es" }
+        val reader = EpubReaderController(Document(), ReadingProgressId(id, "book", PublicationFormat.EPUB), backgroundScope, Parser(withImage = true), translationService = service)
+        val selection = SelectionState()
+        val scene = ImageComposeScene(400, 700, Density(1f), coroutineContext = StandardTestDispatcher(testScheduler))
+        try {
+            reader.initialize(null)
+            scene.setContent { EpubReader(reader, false, {}, "Back", selectionState = selection, applicationDark = false) }
+            pump(scene); selection.select(TextRange(0, "Hello 🌍".length)); pump(scene)
+            scene.pressKey(androidx.compose.ui.input.key.Key.T, altGr = true); pump(scene)
+            assertNull(reader.translation.state.value.selection)
+            assertEquals("Hello 🌍", selection.selectedTexts.single().text)
+            scene.pressKey(androidx.compose.ui.input.key.Key.T, alt = true); pump(scene)
+            assertEquals("Hello 🌍", reader.translation.state.value.selection)
+        } finally { scene.close(); reader.close(); service.close() }
+    }
     @Test fun translatedModeReplacesTextInsideReaderAndOriginalRestoresWithoutReparse() = runTest {
         val service = EpubTranslationService(Engine()).also { it.defaultLanguage.value = "es" }; val parser = Parser()
         val reader = EpubReaderController(Document(), ReadingProgressId(id, "book", PublicationFormat.EPUB), backgroundScope, parser, translationService = service)

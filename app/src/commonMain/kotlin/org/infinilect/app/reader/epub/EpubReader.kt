@@ -142,7 +142,7 @@ internal fun EpubReader(
                 if (event.type != KeyEventType.KeyDown) false
                 else when {
                     controls.panel == null && current != null && (event.isCtrlPressed || event.isMetaPressed) && event.key == Key.A -> { selection.selectAll(); true }
-                    event.isAltPressed && event.key == Key.T && selection.selectedTexts.isNotEmpty() && reader.translation.unavailable == null && !translated.translated -> {
+                    event.isAltShortcut && event.key == Key.T && selection.selectedTexts.isNotEmpty() && reader.translation.unavailable == null && !translated.translated -> {
                         val captured = selection.selectedTexts.joinToString("\n") { it.text }
                         if (current != null && selectionTicket == current.ticket) reader.translation.selection(captured, current.chapter)
                         selection.clear(); true
@@ -153,10 +153,10 @@ internal fun EpubReader(
                         else if (controls.panel != null) closePanel() else if (!controls.dismiss()) onBack()
                         true
                     }
-                    controls.panel == null && event.isAltPressed && event.key == Key.DirectionLeft -> {
+                    controls.panel == null && event.isAltShortcut && event.key == Key.DirectionLeft -> {
                         if (!loading) reader.previous(); true
                     }
-                    controls.panel == null && event.isAltPressed && event.key == Key.DirectionRight -> {
+                    controls.panel == null && event.isAltShortcut && event.key == Key.DirectionRight -> {
                         if (!loading) reader.next(); true
                     }
                     controls.panel == null && !event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed && !event.isShiftPressed &&

@@ -328,6 +328,31 @@ class ApplicationInterfaceTest {
         }
     }
 
+    private fun Fixture.focusSearchField() {
+        nav(Destination.SEARCH)
+        val at=nodes().single {it.config.getOrNull(SemanticsActions.SetText)!=null}.boundsInRoot.center
+        scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press,at)
+        scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release,at);pump()
+    }
+    /** Spanish keyboards write @ and # with AltGr and the digits of the Alt shortcuts. */
+    @Test fun altGrWritesItsCharacterWithoutLeavingSearch() = runTest {
+        // Windows reports AltGr alone or together with the Ctrl it simulates.
+        for (ctrl in listOf(false,true)) Fixture(this,1280,800).use { f ->
+            f.focusSearchField()
+            f.scene.pressKey(Key.Two,writes='@',altGr=true,ctrl=ctrl);f.pump()
+            f.scene.pressKey(Key.Three,writes='#',altGr=true,ctrl=ctrl);f.pump()
+            assertEquals(Destination.SEARCH,f.app.destination.value)
+            assertEquals("@#",f.app.discovery.state.value.query)
+        }
+    }
+    @Test fun ctrlAltDigitIsNotANavigationShortcut() = runTest {
+        Fixture(this,1280,800).use { f ->
+            f.focusSearchField()
+            f.scene.pressKey(Key.Two,alt=true,ctrl=true);f.pump()
+            assertEquals(Destination.SEARCH,f.app.destination.value)
+        }
+    }
+
     @Test fun importFailureIsVisibleAndRetrySuccessAddsMembershipAndHistory() = runTest {
         Fixture(this,count=0).use { f ->
             f.selectFile=true;f.importFailure=true;f.click("Import local file")

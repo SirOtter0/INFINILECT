@@ -84,7 +84,7 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
     BoxWithConstraints(Modifier.fillMaxSize().focusRequester(rootFocus).onFocusChanged { focused = it.hasFocus }.onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown && it.key == Key.Escape && onEscape()) return@onPreviewKeyEvent true
         val target = when (it.key) { Key.One -> Destination.HOME; Key.Two -> Destination.LIBRARY; Key.Three -> Destination.HISTORY; Key.Four -> Destination.SEARCH; Key.Five -> Destination.SETTINGS; else -> null }
-        if (!busy && it.type == KeyEventType.KeyDown && it.isAltPressed && target != null) { navigate(target); true } else false
+        if (!busy && it.type == KeyEventType.KeyDown && it.isAltShortcut && target != null) { navigate(target); true } else false
     }.focusable()) {
         val wide = applicationNavigationWide(maxWidth.value)
         val compactWeights = if (!wide) compactNavigationWeights(maxWidth) else emptyList()
