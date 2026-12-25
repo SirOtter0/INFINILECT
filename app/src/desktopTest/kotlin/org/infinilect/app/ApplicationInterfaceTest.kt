@@ -345,6 +345,22 @@ class ApplicationInterfaceTest {
             assertEquals("@#",f.app.discovery.state.value.query)
         }
     }
+    @Test fun altDigitNavigatesFromSearchWithoutWritingTheDigit() = runTest {
+        Fixture(this,1280,800).use { f ->
+            f.focusSearchField()
+            // KEY_TYPED arrives while the field is still on screen, and Alt+4 never leaves it.
+            f.scene.pressKey(Key.Two,writes='2',alt=true);f.pump()
+            assertEquals(Destination.LIBRARY,f.app.destination.value)
+            assertEquals("",f.app.discovery.state.value.query)
+            f.focusSearchField()
+            f.scene.pressKey(Key.Four,writes='4',alt=true);f.pump()
+            assertEquals(Destination.SEARCH,f.app.destination.value)
+            assertEquals("",f.app.discovery.state.value.query)
+            f.scene.pressKey(Key.Two,writes='@',altGr=true);f.scene.pressKey(Key.Two,writes='2');f.pump()
+            assertEquals("@2",f.app.discovery.state.value.query)
+        }
+    }
+
     @Test fun ctrlAltDigitIsNotANavigationShortcut() = runTest {
         Fixture(this,1280,800).use { f ->
             f.focusSearchField()

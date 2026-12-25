@@ -81,10 +81,19 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
     // A focused control can leave the screen, such as a dismissed card. Without a focus
     // owner the shortcuts below would stay silent until the next click.
     LaunchedEffect(focused, windowFocused) { if (!focused && windowFocused) rootFocus.requestFocus() }
+    // A desktop key press sends its character in a second event, right behind KeyDown.
+    // Whoever handled the first one must take the second, or a text field would write it.
+    val shortcut = remember { booleanArrayOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().focusRequester(rootFocus).onFocusChanged { focused = it.hasFocus }.onPreviewKeyEvent {
-        if (it.type == KeyEventType.KeyDown && it.key == Key.Escape && onEscape()) return@onPreviewKeyEvent true
+        if (it.type == KeyEventType.Unknown) return@onPreviewKeyEvent shortcut[0]
+        shortcut[0] = false
+        if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (it.key == Key.Escape && onEscape()) return@onPreviewKeyEvent true
         val target = when (it.key) { Key.One -> Destination.HOME; Key.Two -> Destination.LIBRARY; Key.Three -> Destination.HISTORY; Key.Four -> Destination.SEARCH; Key.Five -> Destination.SETTINGS; else -> null }
-        if (!busy && it.type == KeyEventType.KeyDown && it.isAltShortcut && target != null) { navigate(target); true } else false
+        if (busy || target == null || !it.isAltShortcut) return@onPreviewKeyEvent false
+        navigate(target)
+        shortcut[0] = true
+        true
     }.focusable()) {
         val wide = applicationNavigationWide(maxWidth.value)
         val compactWeights = if (!wide) compactNavigationWeights(maxWidth) else emptyList()
