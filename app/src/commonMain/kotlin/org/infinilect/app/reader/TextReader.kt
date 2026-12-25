@@ -89,7 +89,7 @@ private fun TextReaderContent(
         ReaderTopBar(onBack, backLabel, document.title, publicationAction)
         if (readFailed) Text(strings.status(TextFailure.STORAGE.userMessage), Modifier.padding(16.dp))
         // A reading measure of about seventy characters, whatever the window width.
-        BoxWithConstraints(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp)) {
+        DesktopScrollbar(list, Modifier.weight(1f).align(Alignment.CenterHorizontally), maxWidth = 680.dp, centered = true) { bounds -> BoxWithConstraints(bounds.fillMaxSize().padding(horizontal = 20.dp)) {
             val density = LocalDensity.current
             val style = MaterialTheme.typography.body1.copy(fontFamily = FontFamily.Serif, fontSize = 18.sp, lineHeight = 28.sp)
             // Height is only comparable for the same layout constraints/font/density.
@@ -117,7 +117,7 @@ private fun TextReaderContent(
                         })
                 }
             }
-        }
+        } }
         if (reading != null || saveFailed) ReaderBottomBar(if (reading != null) document.progression(offset).toFloat() else null) {
             if (reading != null) Text(strings.format(UiText.UI_1_S_APPROXIMATE_POSITION, (document.progression(offset) * 100).toInt()), style = MaterialTheme.typography.caption)
             if (saveFailed) Text(strings[UiText.POSITION_SAVE_ERROR], style = MaterialTheme.typography.caption)

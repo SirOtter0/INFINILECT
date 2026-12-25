@@ -4,6 +4,7 @@ package org.infinilect.app
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Density
@@ -369,6 +370,47 @@ class ApplicationInterfaceTest {
         }
     }
 
+    @Test fun screensCanBeDraggedFromTheRightEdgeOfTheWindow() = runTest {
+        val missing=mutableListOf<Destination>()
+        for (destination in applicationDestinations) Fixture(this,1280,440,count=60).use { f ->
+            f.nav(destination)
+            if (destination==Destination.SEARCH) {f.app.discovery.filter(f.source.id);f.app.discovery.edit("original");f.app.discovery.submit();f.pump()}
+            val area=f.nodes().verticalScroller();val top=area.boundsInRoot.top+20
+            fun position()=f.nodes().first {it.id==area.id}.verticalScroll!!.value()
+            assertEquals(0f,position())
+            f.scene.dragMouse(Offset(1276f,top),Offset(1276f,top+90),f::pump)
+            if (position()==0f) missing += destination
+        }
+        assertEquals(emptyList(),missing,"Every screen must follow its scrollbar")
+    }
+    @Test fun theEndOfTheBarIsTheEndOfTheLibrary() = runTest {
+        // Seven columns under a full-width header: the last row has only three covers.
+        Fixture(this,1280,440,count=59).use { f ->
+            f.nav(Destination.LIBRARY)
+            f.scene.dragMouse(Offset(1276f,76f),Offset(1276f,460f),f::pump)
+            val scroll=f.nodes().filter {it.verticalScroll!=null}.maxBy {it.boundsInRoot.height}.verticalScroll!!
+            assertTrue(scroll.value()>0);assertEquals(scroll.maxValue(),scroll.value())
+            assertTrue(f.visible("Original publication 9"))
+        }
+    }
+    @Test fun panelsCanBeDraggedFromTheirRightEdge() = runTest {
+        val panels=mapOf<String,(Fixture)->Unit>(
+            "details" to {f->f.nav(Destination.HISTORY);f.click("Details for Original publication 2")},
+            "profile" to {f->f.nav(Destination.SETTINGS);f.click("Edit profile")},
+            "country" to {f->f.nav(Destination.SETTINGS);f.click("Edit profile");f.click(UiText.CHOOSE_COUNTRY.fallback)},
+            "language" to {f->f.nav(Destination.SETTINGS);f.click(UiText.LANGUAGE_TRANSLATION.fallback)},
+        )
+        for ((name,open) in panels) Fixture(this,1000,360,synopsis="A second paragraph explores the changing seasons. ".repeat(40)).use { f ->
+            open(f)
+            fun scroller()=f.nodes().last {it.verticalScroll!=null}
+            assertEquals(0f,scroller().verticalScroll!!.value(),name);assertTrue(scroller().verticalScroll!!.maxValue()>0,name)
+            // The panel around the text: the widest parent that does not fill the window.
+            val edge=generateSequence(scroller()) {it.parent}.map {it.boundsInRoot}.filter {it.width<1000}.maxOf {it.right}-4
+            val top=scroller().boundsInRoot.top+20
+            f.scene.dragMouse(Offset(edge,top),Offset(edge,top+90),f::pump)
+            assertTrue(scroller().verticalScroll!!.value()>0,"The $name panel must follow its scrollbar")
+        }
+    }
     @Test fun importFailureIsVisibleAndRetrySuccessAddsMembershipAndHistory() = runTest {
         Fixture(this,count=0).use { f ->
             f.selectFile=true;f.importFailure=true;f.click("Import local file")

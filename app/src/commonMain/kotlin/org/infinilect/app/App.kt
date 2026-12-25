@@ -141,12 +141,13 @@ fun App(
                         BoxWithConstraints(Modifier.fillMaxSize()) {
                             val feedbackMaxHeight = maxHeight / 2
                             Column(Modifier.fillMaxSize()) {
-                                Column(Modifier.fillMaxWidth().heightIn(max = feedbackMaxHeight).verticalScroll(rememberScrollState())) {
+                                val feedbackScroll = rememberScrollState()
+                                DesktopScrollbar(feedbackScroll, maxWidth = destination.contentWidth()) { bounds -> Column(bounds.fillMaxWidth().heightIn(max = feedbackMaxHeight).verticalScroll(feedbackScroll)) {
                                     if (importing.busy) FeedbackCard(strings[UiText.UI_IMPORTING], strings[UiText.UI_COPYING_AND_VALIDATING_YOUR_PUBLICATION_IN_PRIVATE_STORAGE], busy = true,
                                         action = strings[UiText.CANCEL], onAction = application::back, modifier = Modifier.padding(horizontal = 24.dp))
                                     applicationSources.updates?.let { org.infinilect.app.updates.UpdateNotice(it) {application.navigate(Destination.SETTINGS)} }
                                     importing.message?.let { FeedbackCard(strings[UiText.UI_IMPORT_COULD_NOT_FINISH], strings.status(it), error = true, modifier = Modifier.padding(horizontal = 24.dp)) }
-                                }
+                                } }
                                 androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                                     screenState.SaveableStateProvider(destination.name) { when (destination) {
                                         Destination.HOME -> HomeScreen(application, appearanceState, homeRecords,
@@ -213,21 +214,23 @@ fun App(
                     }
                 }
                 is OpenPublicationState.Loading -> ApplicationTheme(mode) {
-                    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val scroll = rememberScrollState()
+                    DesktopScrollbar(scroll) { bounds -> Column(bounds.fillMaxSize().padding(24.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         ScreenHeading(current.publication.title, strings[UiText.UI_PREPARING_YOUR_READING_SESSION])
                         FeedbackCard(strings[UiText.UI_OPENING_PUBLICATION], strings[UiText.UI_YOUR_SAVED_READING_POSITION_WILL_BE_RESTORED_WHEN_THE_PUBLICATION_IS_READY], busy = true,
                             action = backLabel, onAction = application::back)
-                    }
+                    } }
                 }
                 is OpenPublicationState.Error -> ApplicationTheme(mode) {
-                    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val scroll = rememberScrollState()
+                    DesktopScrollbar(scroll) { bounds -> Column(bounds.fillMaxSize().padding(24.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         ScreenHeading(current.publication.title, strings[UiText.UI_THIS_PUBLICATION_COULD_NOT_BE_OPENED])
                         FeedbackCard(strings[UiText.UI_UNABLE_TO_OPEN], strings.status(current.userMessage), error = true)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = application::back) { Text(backLabel) }
                             androidx.compose.material.OutlinedButton(enabled = application.canRetry(current.publication), onClick = { application.retry(current.publication) }) { Text(strings[UiText.UI_TRY_AGAIN]) }
                         }
-                    }
+                    } }
                 }
             }
         }

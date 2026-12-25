@@ -24,7 +24,8 @@ internal fun ApplicationSettingsScreen(mode: ApplicationThemeMode, change: (Appl
     preferences: ApplicationAppearancePreferences? = null, translation: org.infinilect.app.reader.epub.EpubTranslationService? = null, developmentSettings: @Composable () -> Unit = {}, updates: org.infinilect.app.updates.UpdateController? = null,downloads: org.infinilect.app.downloads.OfflineDownloads? = null,openDownloaded: (org.infinilect.core.Publication)->Unit = {}) {
     val strings = LocalAppStrings.current
     var languages by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().semantics { paneTitle=strings[UiText.SETTINGS] }.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    val scroll = rememberScrollState()
+    DesktopScrollbar(scroll, maxWidth = AppSpace.contentWidth) { bounds -> Column(bounds.fillMaxSize().semantics { paneTitle=strings[UiText.SETTINGS] }.verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(strings[UiText.PROFILE], style = MaterialTheme.typography.h6, modifier = Modifier.semantics { heading() })
             Text(profile.displayName ?: strings[UiText.NO_NAME])
@@ -66,7 +67,7 @@ internal fun ApplicationSettingsScreen(mode: ApplicationThemeMode, change: (Appl
         updates?.let { org.infinilect.app.updates.UpdateSettings(it) }
         downloads?.let {org.infinilect.app.downloads.DownloadSettings(it,openDownloaded)}
         developmentSettings()
-    }
+    } }
     if (languages && preferences != null) LanguageTranslationPanel(preferences, translation) { languages = false }
 }
 

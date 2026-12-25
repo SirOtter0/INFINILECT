@@ -53,10 +53,18 @@ Library uses adaptive portrait-cover columns; History remains a compact single-c
 keep content scrollable. Search retains its independently bounded header and lazy
 result viewport; import feedback can use at most half the available content height.
 Alt+1/2/3/4/5 select Home/Library/History/Search/Settings on Desktop, also after the
-focused control leaves the screen; Tab/Enter activate normal controls and Escape
+focused control leaves the screen; AltGr and Ctrl+Alt write their character instead, and the
+digit of a shortcut is never typed in a field. Tab/Enter activate normal controls and Escape
 dismisses details. Android Back dismisses the platform
 dialog first, cancels an active import, returns from a reader to its origin, or
 returns a secondary destination to Home. Root Back retains system exit behavior.
+
+On Desktop every vertically scrolling screen, panel and reader uses the same
+`DesktopScrollbar`. It appears while something scrolls or while the mouse is within
+32 dp of the right edge, can be dragged, hides about a second later and never shows when
+everything fits. Only the mouse can take it: a touch at the edge still belongs to the page.
+In an EPUB it covers the whole chapter, including the part that is not loaded yet.
+Android composes only the content.
 
 Search query/results/source remain session-owned. Library/History grid positions
 are separately remembered/saveable across navigation and reader return. Details use held metadata plus a bounded, read-only refresh of optional local EPUB descriptions and one saved-progress summary. Opening still resolves current source-owned metadata/resources through the existing validation path.

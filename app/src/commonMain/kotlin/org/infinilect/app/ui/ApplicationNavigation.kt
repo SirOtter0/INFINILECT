@@ -110,10 +110,7 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
                         applicationDestinations.forEach { NavigationItem(it, destination == it, !busy, { navigate(it) }, Modifier.fillMaxWidth()) }
                     }
                 }
-                // Shelves use the whole window; lists and forms keep a readable measure beside the rail.
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopStart) {
-                    Box(Modifier.widthIn(max = destination.contentWidth()).fillMaxSize()) { content() }
-                }
+                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
             }
             if (!wide) Surface(color = MaterialTheme.colors.surface, elevation = 0.dp) {
                 Column {
@@ -129,7 +126,8 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
     }
 }
 
-private fun Destination.contentWidth() = when (this) {
+/** Shelves use the whole window; lists and forms keep a readable measure beside the rail. */
+internal fun Destination.contentWidth() = when (this) {
     Destination.HOME, Destination.LIBRARY, Destination.SEARCH -> androidx.compose.ui.unit.Dp.Infinity
     Destination.HISTORY, Destination.SETTINGS -> AppSpace.contentWidth
 }

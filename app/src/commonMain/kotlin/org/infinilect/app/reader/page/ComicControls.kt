@@ -137,7 +137,8 @@ internal fun ComicSheetHost(reader: PageReaderController, state: PageReaderState
                         ComicPanel.entries.forEach { PanelAction(it,::show) }
                     }
                     Divider()
-                    Column(Modifier.weight(1f).widthIn(max=720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp)) {
+                    val scroll=rememberScrollState()
+                    DesktopScrollbar(scroll,Modifier.weight(1f),maxWidth=720.dp,centered=true) {bounds -> Column(bounds.fillMaxSize().verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp)) {
                         when(panel) {
                             ComicPanel.READING -> {
                                 OptionRow {PageReadingMode.entries.forEach {mode->OptionChip(strings.status(modeLabel(mode)),state.settings.mode==mode) {reader.mode(mode);dismiss()} }}
@@ -159,7 +160,7 @@ internal fun ComicSheetHost(reader: PageReaderController, state: PageReaderState
                                 publicationActions?.invoke();notices?.invoke()
                             }
                         }
-                    }
+                    } }
                   }
                 }
             }) { content(::show,open) }
