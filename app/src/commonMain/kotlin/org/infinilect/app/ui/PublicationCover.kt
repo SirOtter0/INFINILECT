@@ -18,11 +18,13 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
@@ -97,7 +99,7 @@ private fun CoverPlace(progress: ReadingProgress, modifier: Modifier) {
 @Composable
 internal fun LibraryCover(publication: Publication, covers: PublicationCovers?, progress: ReadingProgress?,
     selected: Boolean, selecting: Boolean, enabled: Boolean,
-    open: () -> Unit, details: (PublicationFormat?) -> Unit, select: () -> Unit, toggle: () -> Unit, remove: () -> Unit, favorite: Boolean = false, completed: Boolean = false, artworkHeight: androidx.compose.ui.unit.Dp? = null,offline: Boolean = false) {
+    open: () -> Unit, details: (PublicationFormat?) -> Unit, select: () -> Unit, toggle: () -> Unit, remove: () -> Unit, favorite: Boolean = false, completed: Boolean = false, artworkHeight: State<Dp>? = null,offline: Boolean = false) {
     val strings = LocalAppStrings.current
     val viewport = remember(publication.id, covers) { covers?.let { CoverViewport() } }
     val cover = coverState(publication.id, covers, viewport)
@@ -153,6 +155,12 @@ internal fun LibraryCover(publication: Publication, covers: PublicationCovers?, 
         }
         CoverCaption(publication.title)
     }
+}
+
+private fun Modifier.height(height: State<Dp>) = layout { measurable, constraints ->
+    val pixels = constraints.constrainHeight(height.value.roundToPx())
+    val content = measurable.measure(constraints.copy(minHeight = pixels, maxHeight = pixels))
+    layout(content.width, content.height) { content.place(0, 0) }
 }
 
 @Composable

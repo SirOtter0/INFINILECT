@@ -67,7 +67,9 @@ In an EPUB it covers the whole chapter, including the part that is not loaded ye
 Android composes only the content.
 
 Search query/results/source remain session-owned. Library/History grid positions
-are separately remembered/saveable across navigation and reader return. Details use held metadata plus a bounded, read-only refresh of optional local EPUB descriptions and one saved-progress summary. Opening still resolves current source-owned metadata/resources through the existing validation path.
+are separately remembered/saveable across navigation and reader return. Changing the number
+of Library columns, as maximizing and restoring the window does, returns to the place that was
+last scrolled to. Details use held metadata plus a bounded, read-only refresh of optional local EPUB descriptions and one saved-progress summary. Opening still resolves current source-owned metadata/resources through the existing validation path.
 
 ## Honest metadata and progress
 

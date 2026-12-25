@@ -192,6 +192,10 @@ class ApplicationInterfaceTest {
             val scroll=nodes().first { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action!=null }
             assertTrue(scroll.config[SemanticsActions.ScrollToIndex].action!!.invoke(index));pump()
         }
+        fun resize(width: Int, height: Int) { scene.constraints=androidx.compose.ui.unit.Constraints.fixed(width,height);pump() }
+        /** Every title that can be read, with its place in the window. */
+        fun titles() = nodes().mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
+            ?.takeIf {it.startsWith("Original publication")&&node.boundsInRoot.height>10}?.let {it to node.boundsInRoot} }.toMap()
         override fun close() { scene.close();owner.close();covers.close();scope.runCurrent() }
     }
 
@@ -391,6 +395,24 @@ class ApplicationInterfaceTest {
             val scroll=f.nodes().filter {it.verticalScroll!=null}.maxBy {it.boundsInRoot.height}.verticalScroll!!
             assertTrue(scroll.value()>0);assertEquals(scroll.maxValue(),scroll.value())
             assertTrue(f.visible("Original publication 9"))
+        }
+    }
+    @Test fun maximizingAndRestoringLeavesTheLibraryWhereItWas() = runTest {
+        // The middle of the list and its end, where the larger window shows other first rows.
+        for (index in listOf(44,119)) Fixture(this,1000,700,count=120).use { f ->
+            f.nav(Destination.LIBRARY);f.reach(index);val before=f.titles();assertTrue(before.size>5)
+            repeat(3) {
+                f.resize(1920,1040);assertTrue(before.keys.first() in f.titles(),"The place remains visible")
+                f.resize(1000,700);assertEquals(before,f.titles())
+            }
+        }
+    }
+    @Test fun scrollingTheMaximizedLibraryChoosesTheNewPlace() = runTest {
+        Fixture(this,1000,700,count=120).use { f ->
+            f.nav(Destination.LIBRARY);f.reach(44);val before=f.titles().keys
+            f.resize(1920,1040);f.reach(12);val chosen=f.titles().keys.first()
+            f.resize(1000,700)
+            assertTrue(chosen in f.titles());assertNotEquals(before,f.titles().keys)
         }
     }
     @Test fun panelsCanBeDraggedFromTheirRightEdge() = runTest {

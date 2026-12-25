@@ -93,7 +93,10 @@ internal fun CollectionScreen(destination: Destination, application: Application
     }) {
         val barMaxHeight = maxHeight / 2
         val columns = if (isLibrary) libraryColumns(maxWidth.value, LocalDensity.current.fontScale) else 1
-        val artworkHeight=minOf(((maxWidth-24.dp-8.dp*(columns-1))/columns).coerceAtLeast(0.dp)*1.5f,(maxHeight*.65f).coerceAtLeast(72.dp))
+        val place = remember(position, entries) { GridPlace(position) }
+        SideEffect { place.columns(columns) }
+        // Read while measuring: covers that stay on screen take the new height in the same frame.
+        val artworkHeight=rememberUpdatedState(minOf(((maxWidth-24.dp-8.dp*(columns-1))/columns).coerceAtLeast(0.dp)*1.5f,(maxHeight*.65f).coerceAtLeast(72.dp)))
         Column(Modifier.fillMaxSize()) {
             if (selecting) Surface(color = MaterialTheme.colors.primary.copy(alpha = .10f)) {
                 val scroll = rememberScrollState()
@@ -107,7 +110,7 @@ internal fun CollectionScreen(destination: Destination, application: Application
                         },remove={batch=selected.toSet()},menu=selectionMenu)
                 } }
             }
-            DesktopScrollbar(position, Modifier.weight(1f), maxWidth = destination.contentWidth()) { bounds -> LazyVerticalGrid(GridCells.Fixed(columns), bounds.fillMaxSize(), state = position,
+            DesktopScrollbar(position, Modifier.weight(1f), maxWidth = destination.contentWidth()) { bounds -> LazyVerticalGrid(GridCells.Fixed(columns), bounds.fillMaxSize().then(place.modifier), state = position,
                 contentPadding = PaddingValues(if(isLibrary) 12.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(if (isLibrary) 10.dp else 4.dp)) {
                 if (isLibrary && !selecting) item(key = "library-tools", span = { GridItemSpan(maxLineSpan) }) { LibraryTools(browser,tags,controller,browserEntries.size) }
                 if (loading && entries.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { FeedbackCard(strings[UiText.UI_LOADING], strings[UiText.UI_READING_YOUR_SAVED_PUBLICATIONS], busy = true) }
