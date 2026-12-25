@@ -46,7 +46,12 @@ class DesktopScrollbarTest {
                 (bounds.top.toInt() + 2 until bounds.bottom.toInt() - 2).map { bitmap.getColor(edge.toInt(), it) }.distinct().size > 1
             }
         }
-        fun drag(by: Float) { val from = Offset(edge, top); scene.dragMouse(from, from + Offset(0f, by), ::pump) }
+        private fun now() = scope.testScheduler.currentTime
+        fun move(to: Offset) = scene.moveMouse(to, now())
+        fun wheel(at: Offset, notches: Float) = scene.turnWheel(at, notches, now())
+        fun drag(from: Offset, to: Offset) = scene.dragMouse(from, to, ::now, ::pump)
+        fun drag(by: Float) { val from = Offset(edge, top); drag(from, from + Offset(0f, by)) }
+        fun touch(type: PointerEventType, at: Offset) = scene.sendPointerEvent(type, at, timeMillis = now(), type = PointerType.Touch)
         fun text(value: String) = nodes().any { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == value } == true }
         override fun close() { scene.close(); scope.runCurrent() }
     }
@@ -64,24 +69,24 @@ class DesktopScrollbarTest {
     @Test fun textBarAppearsForTheMouseAndForScrollingAndThenHides() = runTest {
         document(300).let { doc -> Scene(this) { TextReader(doc, null, false, {}) }.use { f ->
             f.advance(3000); assertFalse(f.barVisible(), "Nobody is scrolling")
-            f.scene.moveMouse(Offset(500f, 300f)); f.advance(500); assertFalse(f.barVisible(), "The mouse is over the text")
-            f.scene.moveMouse(Offset(f.width - 20f, 300f)); f.advance(500); assertTrue(f.barVisible(), "The mouse is next to the edge")
-            f.scene.moveMouse(Offset(500f, 300f)); f.advance(3000); assertFalse(f.barVisible(), "The mouse went away")
-            f.scene.turnWheel(Offset(500f, 300f), 3f); f.advance(300)
+            f.move(Offset(500f, 300f)); f.advance(500); assertFalse(f.barVisible(), "The mouse is over the text")
+            f.move(Offset(f.width - 20f, 300f)); f.advance(500); assertTrue(f.barVisible(), "The mouse is next to the edge")
+            f.move(Offset(500f, 300f)); f.advance(3000); assertFalse(f.barVisible(), "The mouse went away")
+            f.wheel(Offset(500f, 300f), 3f); f.advance(300)
             assertTrue(f.position() > 0); assertTrue(f.barVisible(), "Scrolling shows it")
             f.advance(3000); assertFalse(f.barVisible(), "It hides by itself")
         } }
     }
     @Test fun contentThatFitsHasNoBar() = runTest {
         document(2).let { doc -> Scene(this) { TextReader(doc, null, false, {}) }.use { f ->
-            f.scene.moveMouse(Offset(f.edge, 300f)); f.advance(500)
+            f.move(Offset(f.edge, 300f)); f.advance(500)
             assertFalse(f.barVisible())
         } }
     }
     @Test fun theWheelStillWorksOverTheBar() = runTest {
         document(300).let { doc -> Scene(this) { TextReader(doc, null, false, {}) }.use { f ->
-            f.scene.moveMouse(Offset(f.edge, 300f)); f.advance(500); assertTrue(f.barVisible())
-            f.scene.turnWheel(Offset(f.edge, 300f), 3f); f.advance(300)
+            f.move(Offset(f.edge, 300f)); f.advance(500); assertTrue(f.barVisible())
+            f.wheel(Offset(f.edge, 300f), 3f); f.advance(300)
             assertTrue(f.position() > 0)
         } }
     }
@@ -93,7 +98,7 @@ class DesktopScrollbarTest {
             f.drag(200f)
             val middle = reading.codePointOffset.value
             assertTrue(middle in 1..doc.codePoints - 1, "A drag must report the passage it reaches: $middle")
-            f.scene.dragMouse(Offset(f.edge, f.top + 200), Offset(f.edge, f.height.toFloat()), f::pump)
+            f.drag(Offset(f.edge, f.top + 200), Offset(f.edge, f.height.toFloat()))
             assertFalse(f.scroller().verticalScroll!!.let { it.maxValue() > it.value() }, "The end of the bar is the end of the text")
             assertTrue(reading.codePointOffset.value > middle)
         } } finally { reading.close(); writer.close(); writer.awaitClosed(); doc.close() }
@@ -155,17 +160,17 @@ class DesktopScrollbarTest {
     }
     @Test fun clickingTheEpubBarDoesNotTurnThePage() = runTest {
         epubReader(100) { f, _, _ ->
-            f.scene.moveMouse(Offset(f.edge, f.top)); f.advance(500); assertTrue(f.barVisible())
-            f.scene.dragMouse(Offset(f.edge, f.top), Offset(f.edge, f.top), f::pump); f.advance(500)
+            f.move(Offset(f.edge, f.top)); f.advance(500); assertTrue(f.barVisible())
+            f.drag(Offset(f.edge, f.top), Offset(f.edge, f.top)); f.advance(500)
             assertEquals(0f, f.position(), "The right side of the page is also the tap that turns it")
         }
     }
     @Test fun touchingTheEdgeTurnsThePageAlthoughTheBarIsStillVisible() = runTest {
         epubReader(100) { f, _, _ ->
-            f.scene.turnWheel(Offset(500f, 300f), 1f); f.advance(300); assertTrue(f.barVisible())
+            f.wheel(Offset(500f, 300f), 1f); f.advance(300); assertTrue(f.barVisible())
             val before = f.position(); val at = Offset(f.edge, 300f)
-            f.scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); f.advance(50)
-            f.scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); f.advance(500)
+            f.touch(PointerEventType.Press, at); f.advance(50)
+            f.touch(PointerEventType.Release, at); f.advance(500)
             assertTrue(f.position() > before + 300, "A tap at the right side goes on reading")
         }
     }
@@ -174,7 +179,7 @@ class DesktopScrollbarTest {
             f.drag(280f); f.advance(1000)
             val block = assertIs<EpubReaderState.Ready>(reader.state.value).chapter.startBlock
             assertTrue(block in 1000..2000, "Half of the bar is half of the chapter: $block")
-            f.scene.dragMouse(Offset(f.edge, f.top + 280), Offset(f.edge, f.height + 50f), f::pump); f.advance(1000)
+            f.drag(Offset(f.edge, f.top + 280), Offset(f.edge, f.height + 50f)); f.advance(1000)
             assertTrue(f.text(passage(3000)), "The end of the bar is the end of the chapter")
             assertTrue(reader.retainedBlocks <= 256)
         }

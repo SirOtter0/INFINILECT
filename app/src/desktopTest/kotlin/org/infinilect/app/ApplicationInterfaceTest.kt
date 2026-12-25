@@ -192,6 +192,7 @@ class ApplicationInterfaceTest {
             val scroll=nodes().first { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action!=null }
             assertTrue(scroll.config[SemanticsActions.ScrollToIndex].action!!.invoke(index));pump()
         }
+        fun drag(from: Offset, to: Offset) = scene.dragMouse(from,to,{scope.testScheduler.currentTime},::pump)
         fun resize(width: Int, height: Int) { scene.constraints=androidx.compose.ui.unit.Constraints.fixed(width,height);pump() }
         /** Every title that can be read, with its place in the window. */
         fun titles() = nodes().mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
@@ -382,7 +383,7 @@ class ApplicationInterfaceTest {
             val area=f.nodes().verticalScroller();val top=area.boundsInRoot.top+20
             fun position()=f.nodes().first {it.id==area.id}.verticalScroll!!.value()
             assertEquals(0f,position())
-            f.scene.dragMouse(Offset(1276f,top),Offset(1276f,top+90),f::pump)
+            f.drag(Offset(1276f,top),Offset(1276f,top+90))
             if (position()==0f) missing += destination
         }
         assertEquals(emptyList(),missing,"Every screen must follow its scrollbar")
@@ -391,7 +392,7 @@ class ApplicationInterfaceTest {
         // Seven columns under a full-width header: the last row has only three covers.
         Fixture(this,1280,440,count=59).use { f ->
             f.nav(Destination.LIBRARY)
-            f.scene.dragMouse(Offset(1276f,76f),Offset(1276f,460f),f::pump)
+            f.drag(Offset(1276f,76f),Offset(1276f,460f))
             val scroll=f.nodes().filter {it.verticalScroll!=null}.maxBy {it.boundsInRoot.height}.verticalScroll!!
             assertTrue(scroll.value()>0);assertEquals(scroll.maxValue(),scroll.value())
             assertTrue(f.visible("Original publication 9"))
@@ -429,7 +430,7 @@ class ApplicationInterfaceTest {
             // The panel around the text: the widest parent that does not fill the window.
             val edge=generateSequence(scroller()) {it.parent}.map {it.boundsInRoot}.filter {it.width<1000}.maxOf {it.right}-4
             val top=scroller().boundsInRoot.top+20
-            f.scene.dragMouse(Offset(edge,top),Offset(edge,top+90),f::pump)
+            f.drag(Offset(edge,top),Offset(edge,top+90))
             assertTrue(scroller().verticalScroll!!.value()>0,"The $name panel must follow its scrollbar")
         }
     }
