@@ -68,7 +68,7 @@ class AndroidSourcesTest {
             assertEquals(listOf(true,false,true,true,true,true),sources.options.map { it.supportsIntegratedReading })
             assertEquals(listOf("internet-archive","local-imports","wikisource-es","wikisource-en","wikisource-ca"),sources.options.filter { it.visibleInCatalogs(false) }.map { it.source.id.value })
             assertEquals(sources.options,sources.options.filter { it.visibleInCatalogs(true) })
-            assertEquals("INFINILECT/0.0.1-SNAPSHOT (+https://github.com/SirOtter0/INFINILECT/issues)",PROJECT_USER_AGENT)
+            assertEquals("INFINILECT/0.1.0 (+https://github.com/SirOtter0/INFINILECT/issues)",PROJECT_USER_AGENT)
         } finally { sources.close(); sources.close(); directory.toFile().deleteRecursively() }
     }
     @Test fun androidKeepsItsCoverBudget() = runBlocking<Unit> {

@@ -132,6 +132,8 @@ kotlin {
     }
 }
 
+tasks.withType<Test>().configureEach { systemProperty("infinilect.version", project.version.toString()) }
+
 tasks.named<Test>("desktopTest") {
     // Accessibility fixtures use English labels unless the test selects another language.
     systemProperty("user.language", "en")
