@@ -43,14 +43,29 @@ For an update, close INFINILECT, keep the old distribution and extract the new o
 
 ## Linux
 
-If a compatible archive is attached to a future release, extract it using tar so executable bits are preserved, then start the launcher in its bin directory from a graphical session. Confirm its architecture and packaging instructions against the release. Currently developers can use the checked-in wrapper on a Linux host with JDK 21.
+There is no published Linux archive for v0.1.0. The [Linux validation report](releases/LINUX_0_1_0.md) covers a local x86_64 glibc candidate with its own runtime. Run the top-level `INFINILECT` script. Starting the native binary directly skips the Wayland sizing fix.
+
+To reproduce it, start from a clean checkout containing the packaging tools, with JDK 21 and Python 3.10+ on Linux x86_64. Run from the repository root.
 
 ~~~sh
-./gradlew --dependency-verification strict :desktopApp:createDistributable
-./gradlew --dependency-verification strict :desktopApp:run
+printf '%s  %s\n' 7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d gradle/wrapper/gradle-wrapper.jar | sha256sum --check &&
+python3 tools/check_localization.py &&
+python3 -B tools/test_package_linux.py &&
+./gradlew --dependency-verification strict :core:jvmTest :app:desktopTest :desktopApp:build :desktopApp:createDistributable &&
+python3 tools/package_linux.py &&
+cd desktopApp/build/distributions
 ~~~
 
-For an update, keep the existing profile and use a separate extraction directory. If no compatible archive is listed, use the source build or wait for an artifact.
+Compare the checksum with a trusted copy before extracting. A local checksum alone cannot verify the publisher. From the directory containing the archive and checksum, run as your desktop user in a graphical session.
+
+~~~sh
+sha256sum --check INFINILECT-0.1.0-linux-x86_64.tar.gz.sha256 &&
+dest=$(mktemp -d "$HOME/INFINILECT.XXXXXXXX") &&
+tar -xzf INFINILECT-0.1.0-linux-x86_64.tar.gz -C "$dest" &&
+"$dest/INFINILECT-0.1.0-linux-x86_64/INFINILECT"
+~~~
+
+Keep the whole extracted directory. For an update, close the application, back up the profile and verify the backup, then extract separately under the same account. Keep the previous folder and the same XDG settings. Persistent files live in `$XDG_DATA_HOME/org.infinilect.app` (default `~/.local/share/org.infinilect.app`). Cache and preparation files live in `$XDG_CACHE_HOME/org.infinilect.app` (default `~/.cache/org.infinilect.app`). Use absolute XDG paths. To test without using an existing library, set both variables to separate private directories under a new `mktemp -d` directory before launching.
 
 ## First use and common problems
 
