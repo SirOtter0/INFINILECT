@@ -1,6 +1,6 @@
 # INFINILECT 0.1.0 en Void Linux x86_64
 
-Ensayo local del 26 de diciembre de 2026. **NO-GO para publicación general.** El candidato permite evaluar la lectura local y la actualización manual del directorio en este equipo. La auditoría de `f3ef89d` reprodujo un bloqueo al cerrar. Quedan pendientes la validación de la corrección, la cobertura física detallada, las incidencias de catálogo y la validación en otros equipos. No se creó una release ni se adjuntó el binario.
+Ensayo local del 26 de diciembre de 2026. **NO-GO para publicación general.** El candidato permite evaluar la lectura local y la actualización manual del directorio en este equipo. La auditoría de `f3ef89d` reprodujo un bloqueo al cerrar. La corrección superó los ensayos virtuales descritos abajo. Quedan pendientes la cobertura física detallada, las incidencias de catálogo y la validación en otros equipos. No se creó una release ni se adjuntó el binario.
 
 ## Alcance y reproducción
 
@@ -34,7 +34,7 @@ Se inspeccionaron los ELF con readelf y ldd, incluyendo SQLite extraído del JAR
 | deb y rpm | Aplazados. Requieren herramientas, metadatos de dependencias y pruebas de instalación, actualización y desinstalación específicas. |
 | XBPS | Interesante para Void después de estabilizar dependencias y decidir la política de runtime. Faltan plantilla, pruebas de paquete y mantenimiento. |
 
-Archivo local `INFINILECT-0.1.0-linux-x86_64.tar.gz`, sin firma. **[FASE 2 · SHA-256 final pendiente]**
+Archivo local `INFINILECT-0.1.0-linux-x86_64.tar.gz`, sin firma. El archivo de `09aea24` ocupa 86 437 811 bytes, SHA-256 `393ca177908f1db87e8ad985b681c44cde87ecaf708a61df1530e6ed7f1a4aed`. Dos clones en este host, con rutas, zonas horarias y umask distintos, dieron el mismo resultado. `SOURCE` contiene el commit, por lo que la suma de la revisión final se registra en la PR.
 
 El candidato anterior a la remediación tenía 208 archivos regulares y 75 JAR tras excluir el manifiesto residual. Se comprobaron classpath, runtime, metadatos del tar, licencias, rutas de desarrollo, perfiles, bases de datos, claves y patrones de secretos, también dentro de los JAR. Sin coincidencias sospechosas en ese análisis. Estas cifras y las mediciones de ejecución describen aquel candidato. El archivo cambia al incorporar los nuevos avisos y `SOURCE`.
 
@@ -107,17 +107,24 @@ En Linux sin `DBUS_SESSION_BUS_ADDRESS`, libdbus puede iniciar un monitor `dbus-
 
 ### Mediciones de cierre del candidato final
 
-**[CLAUDE · COMPLETAR TABLA DE CIERRES]**
+Medido por la auditoría sobre el archivo construido desde `09aea24`, extraído y ejecutado con su lanzador. Cada cierre se pide con `WM_DELETE_WINDOW` tras manejar la interfaz real con XTest. Las revisiones posteriores solo cambian este informe.
 
-| Entorno y operación previa | Intentos | Salidas 0 | Tiempo de cierre | Bloqueos | Hijos supervivientes |
+| Entorno y operación previa | Intentos | Salidas 0 | Tiempo de cierre (s) | Bloqueos | Hijos supervivientes |
 |---|---:|---:|---:|---:|---:|
-| XWayland virtual, lectura e importación de TXT, EPUB, CBZ y PDF | | | | | |
-| XWayland virtual, ciclos de apertura y cierre de PDF | | | | | |
-| XWayland virtual, búsquedas, lectura en red y descargas completas o interrumpidas | | | | | |
-| XWayland virtual, cambios de tema y edición de biblioteca | | | | | |
-| Ubuntu 24.04, Xvfb, archivo portable extraído | | | | | |
-| Windows Server 2022, imagen de escritorio | | | | | |
-| GPU y monitor físicos | | | | | |
+| XWayland virtual, lectura e importación de TXT, EPUB, CBZ y PDF | 24 | 24 | 1,12–1,32 | 0 | 0 |
+| XWayland virtual, 8 aperturas de PDF por sesión (64 procesos PDF distintos) | 8 | 8 | 1,17–1,37 | 0 | 0 |
+| XWayland virtual, búsquedas, cancelación, lectura en red y descargas completas o interrumpidas | 18 | 18 | 1,17–1,52 | 0 | 0 |
+| XWayland virtual, cambios de tema y edición de biblioteca | 10 | 10 | 1,12–1,37 | 0 | 0 |
+| XWayland virtual, sin operación previa | 20 | 20 | 1,17–1,37 | 0 | 0 |
+| Servidor X11 sin gestor de ventanas (Xwayland rootful), incluida la salida del auxiliar `dbus-launch` | 15 | 15 | 4,20–4,39 | 0 | 0 |
+| GPU NVIDIA con salida virtual, 10 tras lectura, importación, descarga o tema y 10 sin operación previa | 20 | 20 | 1,07–1,47 | 0 | 0 |
+| Entorno de usuario Ubuntu 24.04 sobre el kernel anfitrión | 28 | 28 | 1,12–1,37 | 0 | 0 |
+| Ubuntu 24.04 con Xvfb y Windows Server 2022 | 10 + 10 | Ver la CI de la PR | | | |
+| Monitor físico, GNOME, KDE y Xorg | Sin ensayar | | | | |
+
+Además, el progreso de un EPUB y el tema cambiados justo antes de cerrar se conservaron al reabrir en 2 de 2 ensayos. Antes de cerrar solo había tres hilos no daemon: `main`, `AWT-Shutdown` y `AWT-EventQueue-0`. En el servidor X11 sin gestor, el candidato original se bloqueó en 2 de 10 cierres.
+
+El cierre tarda alrededor de 1,2 s porque AWT espera un segundo de inactividad desde que desaparece la última ventana. La ventana ya no es visible durante ese tiempo. En ese intervalo se procesan los eventos X11 tardíos. Con esos eventos retrasados y el manejador de errores retenido hasta tres segundos, la variante corregida terminó en 16 de 16 ensayos. También en 24 de 24 con la CPU saturada. La corrección amplía el margen y no elimina el defecto de AWT y libGLX. Queda un riesgo teórico, no reproducido, si el hilo X11 permanece más de un segundo sin ejecutarse justo antes de la salida.
 
 ## Revisión antes de publicar
 
