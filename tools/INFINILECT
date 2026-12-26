@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# AWT uses XWayland here. Without this hint it can keep the initial canvas size.
+if [ "${XDG_SESSION_TYPE:-}" = wayland ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING=1
+fi
+launcher=$(readlink -f -- "$0") || exit 1
+exec "${launcher%/*}/bin/desktopApp" "$@"
