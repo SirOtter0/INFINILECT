@@ -93,10 +93,14 @@ internal fun CollectionScreen(destination: Destination, application: Application
     }) {
         val barMaxHeight = maxHeight / 2
         val columns = if (isLibrary) libraryColumns(maxWidth.value, LocalDensity.current.fontScale) else 1
-        val artworkHeight=minOf(((maxWidth-24.dp-8.dp*(columns-1))/columns).coerceAtLeast(0.dp)*1.5f,(maxHeight*.65f).coerceAtLeast(72.dp))
+        val place = remember(position, entries) { GridPlace(position) }
+        SideEffect { place.columns(columns) }
+        // Read while measuring: covers that stay on screen take the new height in the same frame.
+        val artworkHeight=rememberUpdatedState(minOf(((maxWidth-24.dp-8.dp*(columns-1))/columns).coerceAtLeast(0.dp)*1.5f,(maxHeight*.65f).coerceAtLeast(72.dp)))
         Column(Modifier.fillMaxSize()) {
             if (selecting) Surface(color = MaterialTheme.colors.primary.copy(alpha = .10f)) {
-                Column(Modifier.fillMaxWidth().heightIn(max = barMaxHeight).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                val scroll = rememberScrollState()
+                DesktopScrollbar(scroll) { bounds -> Column(bounds.fillMaxWidth().heightIn(max = barMaxHeight).verticalScroll(scroll).padding(horizontal = 16.dp)) {
                     LibrarySelectionBar(selected.size,browserEntries.size,!busy && membership.mutating.isEmpty(),
                         library.entries.filter {it.publication.id in selected}.all {it.favorite},
                         clear=controller::clearSelection,selectAll={controller.selectAll(browserEntries.map {it.publication.id}.toSet())},
@@ -104,9 +108,9 @@ internal fun CollectionScreen(destination: Destination, application: Application
                             val allFavorite=library.entries.filter {it.publication.id in selected}.all {it.favorite}
                             controller.organize(selected.toSet(),LibraryOrganizationChange(favorite=!allFavorite))
                         },remove={batch=selected.toSet()},menu=selectionMenu)
-                }
+                } }
             }
-            LazyVerticalGrid(GridCells.Fixed(columns), Modifier.weight(1f).fillMaxWidth(), state = position,
+            DesktopScrollbar(position, Modifier.weight(1f), maxWidth = destination.contentWidth()) { bounds -> LazyVerticalGrid(GridCells.Fixed(columns), bounds.fillMaxSize().then(place.modifier), state = position,
                 contentPadding = PaddingValues(if(isLibrary) 12.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(if (isLibrary) 10.dp else 4.dp)) {
                 if (isLibrary && !selecting) item(key = "library-tools", span = { GridItemSpan(maxLineSpan) }) { LibraryTools(browser,tags,controller,browserEntries.size) }
                 if (loading && entries.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { FeedbackCard(strings[UiText.UI_LOADING], strings[UiText.UI_READING_YOUR_SAVED_PUBLICATIONS], busy = true) }
@@ -150,9 +154,11 @@ internal fun CollectionScreen(destination: Destination, application: Application
                 if (!isLibrary) item {
                     TextButton(controller::requestClearHistory, Modifier.heightIn(min = 48.dp), enabled = !busy && entries.isNotEmpty()) { Text(strings[UiText.UI_CLEAR_HISTORY]) }
                 }
-            }
+            } }
         }
-        SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(12.dp).semantics {liveRegion=LiveRegionMode.Polite})
+        Box(Modifier.widthIn(max = destination.contentWidth()).fillMaxSize()) {
+            SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(12.dp).semantics {liveRegion=LiveRegionMode.Polite})
+        }
     }
     detail?.let { publication ->
         val progress = detailsProgress(application, publication.id, progress[publication.id])

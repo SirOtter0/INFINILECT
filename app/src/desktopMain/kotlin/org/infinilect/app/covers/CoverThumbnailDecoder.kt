@@ -11,6 +11,9 @@ import org.infinilect.app.media.rasterDimensions
 
 import org.infinilect.app.media.Raster
 
+/** At most 96 x 192 x 288 ARGB pixels, 20.25 MiB. */
+internal actual val coverEntries: Int = 96
+
 /** Decodes the bounded source once and averages it. ImageIO subsampling keeps one pixel of
  * each block and drops the rest, which turned lettering and halftone into jagged noise. */
 internal actual suspend fun decodeCoverThumbnail(bytes: ByteArray, mediaType: String): Raster = withContext(Dispatchers.IO) {

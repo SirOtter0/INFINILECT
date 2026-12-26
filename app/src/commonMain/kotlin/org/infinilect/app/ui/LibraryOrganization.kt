@@ -58,7 +58,10 @@ internal fun LibraryPanel(title: String, close: () -> Unit, actions: @Composable
                 }, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(16.dp)) {
                     Text(title, style = MaterialTheme.typography.h6, modifier = Modifier.semantics { heading() })
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+                    val scroll = rememberScrollState()
+                    DesktopScrollbar(scroll, Modifier.weight(1f, fill = false), gutter = 16.dp) { bounds ->
+                        Column(bounds.verticalScroll(scroll).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+                    }
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         actions()
                         TextButton(close, Modifier.heightIn(min = 48.dp).focusRequester(closeFocus)) { Text(strings[UiText.CLOSE]) }

@@ -137,7 +137,7 @@ internal fun PublicationDetails(publication: Publication, source: String, format
                             TextButton(close, Modifier.focusRequester(focus).heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(strings[UiText.CLOSE]) }
                         }
                     } }
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                    DesktopScrollbar(scroll, Modifier.weight(1f, fill = false)) { bounds -> Column(bounds.verticalScroll(scroll)) {
                     Box(Modifier.fillMaxWidth().stageLight(stage)) { StageTheme(stage) {
                         Row(Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 20.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             cover?.invoke()
@@ -188,7 +188,7 @@ internal fun PublicationDetails(publication: Publication, source: String, format
                             Text(strings[UiText.UI_AVAILABILITY_DOES_NOT_ESTABLISH_RIGHTS_IN_EVERY_COUNTRY_SAVED_METADATA_DOES_NOT],Modifier.padding(12.dp),style = MaterialTheme.typography.caption)
                         }
                     }
-                    }
+                    } }
                 }
                 SnackbarHost(feedback,Modifier.align(Alignment.BottomCenter).padding(12.dp).semantics {liveRegion=LiveRegionMode.Polite})
                 }

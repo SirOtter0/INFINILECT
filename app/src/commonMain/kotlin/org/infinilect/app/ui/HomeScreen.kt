@@ -67,7 +67,7 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
     var format by remember { mutableStateOf<PublicationFormat?>(null) }
     val error by application.collections.error.collectAsState()
     val nothingYet=library.entries.isEmpty() && history.entries.isEmpty() && !library.loading && !history.loading && !library.failed && !history.failed
-    LazyColumn(Modifier.fillMaxSize().semantics { paneTitle=strings[UiText.HOME] }, state=position, contentPadding=PaddingValues(start=HOME_MARGIN,top=4.dp,end=HOME_MARGIN,bottom=16.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    DesktopScrollbar(position) { bounds -> LazyColumn(bounds.fillMaxSize().semantics { paneTitle=strings[UiText.HOME] }, state=position, contentPadding=PaddingValues(start=HOME_MARGIN,top=4.dp,end=HOME_MARGIN,bottom=16.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item(key="greeting") {
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(preferences.profile.displayName?.let { strings.format(UiText.HELLO_NAME, it) } ?: strings[UiText.HELLO],style=MaterialTheme.typography.h4,modifier=Modifier.semantics { heading() })
@@ -161,7 +161,7 @@ internal fun HomeScreen(application: ApplicationSession, preferences: Applicatio
         if (history.entries.isNotEmpty() && continued.isEmpty()) item(key="history-link") {
             TextButton({application.navigate(Destination.HISTORY)},Modifier.heightIn(min=48.dp)) { Text(strings[UiText.VIEW_HISTORY]) }
         }
-    }
+    } }
     onlineDetail?.let { DiscoveryDetails(it,application) { onlineDetail=null } }
     detail?.let { publication ->
         val record=detailsProgress(application,publication.id,publicationProgress(progress,publication.id))

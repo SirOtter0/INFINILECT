@@ -443,7 +443,7 @@ internal fun ContinuousPages(reader: PageReaderController, state: PageReaderStat
                 else reader.visible(state.ticket, list.layoutInfo.visibleItemsInfo.take(PagePolicy.RETAINED).map { it.index })
             }
         }
-        LazyColumn(Modifier.fillMaxSize().pointerInput(reader) {
+        DesktopScrollbar(list) { bounds -> LazyColumn(bounds.fillMaxSize().pointerInput(reader) {
             detectTapGestures { if (size.width > 0) reader.tap(it.x / size.width) }
         }.semantics { onClick(label = strings[UiText.UI_TOGGLE_READER_CONTROLS]) { reader.toggleControls(); true } }, state = list, userScrollEnabled = restored,
             verticalArrangement = Arrangement.spacedBy(if (state.settings.mode == PageReadingMode.WEBTOON) 0.dp else 8.dp)) {
@@ -456,7 +456,7 @@ internal fun ContinuousPages(reader: PageReaderController, state: PageReaderStat
                     }
                 }
             }
-        }
+        } }
     }
 }
 

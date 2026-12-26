@@ -103,7 +103,7 @@ internal fun UpdateSettings(controller: UpdateController) {
         confirmButton={TextButton({consent=false;controller.download()},Modifier.heightIn(min=48.dp)) {Text(s[UiText.UPDATES_DOWNLOAD])}},
         dismissButton={TextButton({consent=false},Modifier.heightIn(min=48.dp)) {Text(s[UiText.CANCEL])}})
     if(notes) AlertDialog(onDismissRequest={notes=false},title={Text(s[UiText.UPDATES_NOTES])},
-        text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())) {Text(state.release?.notes?.ifBlank {s[UiText.UPDATES_NO_NOTES]} ?: s[UiText.UPDATES_NO_NOTES])}},
+        text={val scroll=rememberScrollState();DesktopScrollbar(scroll,gutter=16.dp) {bounds -> Column(bounds.heightIn(max=360.dp).verticalScroll(scroll)) {Text(state.release?.notes?.ifBlank {s[UiText.UPDATES_NO_NOTES]} ?: s[UiText.UPDATES_NO_NOTES])} }},
         confirmButton={TextButton({notes=false},Modifier.heightIn(min=48.dp)) {Text(s[UiText.CLOSE])}})
 }
 

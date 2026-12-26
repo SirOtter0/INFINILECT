@@ -29,7 +29,8 @@ internal fun LanguageTranslationPanel(preferences: ApplicationAppearancePreferen
     val strings = LocalAppStrings.current
     val state by preferences.state.collectAsState()
     LanguageTranslationDialog(close) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scroll = rememberScrollState()
+        DesktopScrollbar(scroll, Modifier.weight(1f, fill = false), gutter = 16.dp) { bounds -> Column(bounds.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(strings[UiText.INTERFACE_LANGUAGE], style = MaterialTheme.typography.subtitle2)
             val retryLanguage = LocalRetryInterfaceLanguage.current
             if (LocalInterfaceLanguageLoading.current) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -45,7 +46,7 @@ internal fun LanguageTranslationPanel(preferences: ApplicationAppearancePreferen
             Divider()
             if (service == null || service.engine.unavailable != null) Text(strings.message(service?.engine?.unavailable ?: UnavailableTranslation.unavailable))
             else TranslationModelList(service.models)
-        }
+        } }
     }
 }
 

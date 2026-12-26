@@ -119,6 +119,23 @@ class EpubWindowLayoutTest {
             }
         }finally{reader.close()}
     }
+    @Test fun altGrAndCtrlAltArrowsKeepTheReadingWindow()=runTest {
+        val reader=EpubReaderController(Doc(),ReadingProgressId(publication,"book",PublicationFormat.EPUB),backgroundScope,Parser())
+        try{
+            reader.initialize(null)
+            Scene(this).use{f->
+                f.content{EpubReader(reader,false,{},"Back")}
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionRight,altGr=true);f.pump()
+                assertEquals(0,ready(reader).chapter.startBlock)
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionRight,alt=true,ctrl=true);f.pump()
+                assertEquals(0,ready(reader).chapter.startBlock)
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionRight,alt=true);f.pump()
+                assertEquals(128,ready(reader).chapter.startBlock)
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionLeft,altGr=true);f.pump()
+                assertEquals(128,ready(reader).chapter.startBlock)
+            }
+        }finally{reader.close()}
+    }
     @Test fun slowNavigationKeepsPassageAndShowsOnlyDelayedOverlayLoading()=runTest {
         val parser=Parser();val reader=EpubReaderController(Doc(),ReadingProgressId(publication,"book",PublicationFormat.EPUB),backgroundScope,parser)
         try{

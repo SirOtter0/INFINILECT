@@ -81,10 +81,19 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
     // A focused control can leave the screen, such as a dismissed card. Without a focus
     // owner the shortcuts below would stay silent until the next click.
     LaunchedEffect(focused, windowFocused) { if (!focused && windowFocused) rootFocus.requestFocus() }
+    // A desktop key press sends its character in a second event, right behind KeyDown.
+    // Whoever handled the first one must take the second, or a text field would write it.
+    val shortcut = remember { booleanArrayOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().focusRequester(rootFocus).onFocusChanged { focused = it.hasFocus }.onPreviewKeyEvent {
-        if (it.type == KeyEventType.KeyDown && it.key == Key.Escape && onEscape()) return@onPreviewKeyEvent true
+        if (it.type == KeyEventType.Unknown) return@onPreviewKeyEvent shortcut[0]
+        shortcut[0] = false
+        if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (it.key == Key.Escape && onEscape()) return@onPreviewKeyEvent true
         val target = when (it.key) { Key.One -> Destination.HOME; Key.Two -> Destination.LIBRARY; Key.Three -> Destination.HISTORY; Key.Four -> Destination.SEARCH; Key.Five -> Destination.SETTINGS; else -> null }
-        if (!busy && it.type == KeyEventType.KeyDown && it.isAltPressed && target != null) { navigate(target); true } else false
+        if (busy || target == null || !it.isAltShortcut) return@onPreviewKeyEvent false
+        navigate(target)
+        shortcut[0] = true
+        true
     }.focusable()) {
         val wide = applicationNavigationWide(maxWidth.value)
         val compactWeights = if (!wide) compactNavigationWeights(maxWidth) else emptyList()
@@ -101,10 +110,7 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
                         applicationDestinations.forEach { NavigationItem(it, destination == it, !busy, { navigate(it) }, Modifier.fillMaxWidth()) }
                     }
                 }
-                // Shelves use the whole window; lists and forms keep a readable measure beside the rail.
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopStart) {
-                    Box(Modifier.widthIn(max = destination.contentWidth()).fillMaxSize()) { content() }
-                }
+                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
             }
             if (!wide) Surface(color = MaterialTheme.colors.surface, elevation = 0.dp) {
                 Column {
@@ -120,7 +126,8 @@ internal fun ApplicationShell(destination: Destination, busy: Boolean, navigate:
     }
 }
 
-private fun Destination.contentWidth() = when (this) {
+/** Shelves use the whole window; lists and forms keep a readable measure beside the rail. */
+internal fun Destination.contentWidth() = when (this) {
     Destination.HOME, Destination.LIBRARY, Destination.SEARCH -> androidx.compose.ui.unit.Dp.Infinity
     Destination.HISTORY, Destination.SETTINGS -> AppSpace.contentWidth
 }
