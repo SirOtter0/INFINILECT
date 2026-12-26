@@ -2,6 +2,7 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app.reader.epub
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,15 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-internal fun epubReaderColors(dark: Boolean): Colors = if (dark) darkColors(
-    primary = Color(0xFFA2CCD9), secondary = Color(0xFFA2CCD9),
-    background = Color(0xFF171A1D), surface = Color(0xFF171A1D),
-    onBackground = Color(0xFFE3E6E8), onSurface = Color(0xFFE3E6E8),
-) else lightColors(
-    primary = Color(0xFF365A69), secondary = Color(0xFF365A69),
-    background = Color(0xFFF8F7F4), surface = Color(0xFFF8F7F4),
-    onBackground = Color(0xFF252823), onSurface = Color(0xFF252823),
-)
+/** The page and its bars share one ground, so that nothing frames the text. */
+internal fun epubReaderColors(dark: Boolean): Colors = org.infinilect.app.ui.applicationColors(dark).let { it.copy(surface = it.background) }
 
 internal enum class EpubControlIcon { BACK, NEXT, CONTENTS, SETTINGS, CLOSE }
 
@@ -84,8 +78,7 @@ internal fun EpubNavigationBar(
                 Text(strings.format(UiText.SECTION, chapter, chapters), style = MaterialTheme.typography.caption)
                 Text(strings.format(UiText.BOOK_PROGRESS, epubProgressPercent(progression)), style = MaterialTheme.typography.caption)
             }
-            LinearProgressIndicator(progress = progression.toFloat().coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth().height(2.dp),
-                backgroundColor = MaterialTheme.colors.onSurface.copy(alpha = .08f))
+            org.infinilect.app.ui.ReadingPlace(progression.toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth().height(4.dp))
         }
     }
 }
@@ -123,7 +116,8 @@ internal fun EpubContentsPanel(reader: EpubReaderController, current: EpubReader
         } }
     }
     EpubControlPanel(strings[UiText.CONTENTS], maxHeight, close) {
-        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        val list = rememberLazyListState()
+        DesktopScrollbar(list, Modifier.weight(1f, fill = false), gutter = 16.dp) { bounds -> LazyColumn(bounds.fillMaxWidth(), state = list) {
             items(entries) { entry ->
                 TextButton(onClick = { close(); reader.navigate(entry.target) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .padding(start = (entry.depth.coerceAtMost(8) * 12).dp).semantics {
@@ -132,7 +126,7 @@ internal fun EpubContentsPanel(reader: EpubReaderController, current: EpubReader
                     Text(entry.label, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.body2)
                 }
             }
-        }
+        } }
     }
 }
 
@@ -141,7 +135,8 @@ internal fun EpubSettingsPanel(settings: EpubReaderSettings, change: (EpubReader
     publicationActions: (@Composable () -> Unit)?, close: () -> Unit, translationControls: (@Composable () -> Unit)? = null) {
     val strings = LocalAppStrings.current
     EpubControlPanel(strings[UiText.READING_SETTINGS], maxHeight, close) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scroll = rememberScrollState()
+        DesktopScrollbar(scroll, Modifier.weight(1f, fill = false), gutter = 16.dp) { bounds -> Column(bounds.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             EpubSettingStep(strings[UiText.FONT_SIZE], "${settings.fontSize}", settings.fontSize > 14, settings.fontSize < 30,
                 { change(settings.copy(fontSize = (settings.fontSize - 2).coerceAtLeast(14))) }, { change(settings.copy(fontSize = (settings.fontSize + 2).coerceAtMost(30))) })
             EpubSettingStep(strings[UiText.LINE_SPACING], "${settings.lineSpacingPercent}%", settings.lineSpacingPercent > 120, settings.lineSpacingPercent < 200,
@@ -167,7 +162,7 @@ internal fun EpubSettingsPanel(settings: EpubReaderSettings, change: (EpubReader
                 Text(strings[UiText.THIS_PUBLICATION], style = MaterialTheme.typography.subtitle2, modifier = Modifier.semantics { heading() })
                 it()
             }
-        }
+        } }
     }
 }
 

@@ -49,6 +49,10 @@ Owned names contain only generated UUIDs and verified digests. A completed
 record checksum. Records are bounded to 16 KiB, validated on read, and contain no
 external location, resource URL, publication bytes, progress or credentials.
 An unsupported/corrupt record is unavailable, never repaired by deleting user data.
+It still occupies one entry. Its regular payload counts at its actual file size, so
+other imports can use the remaining quota. Reimporting the same bytes reports a
+storage error while that record is unreadable. Recovery requires a separate repair
+operation that can distinguish damaged metadata from a temporary storage failure.
 
 ## Limits and validation
 
@@ -91,6 +95,11 @@ Acquisition closes its input on all paths. Validation uses existing preparers an
 closes their temporary documents. The local loader verifies stored resource
 ownership, exact byte count and digest at EOF. It uses DirectResourceLoader, avoiding
 an unnecessary second durable-byte copy in the disposable ResourceCache.
+
+Thumbnail, synopsis and duplicate checks read the payload once. For an N-byte
+payload, the previous code fed 2N bytes into SHA-256 during that read because both
+the stream and its caller updated a digest. The caller now hashes N bytes during
+these checks. Reading a publication still verifies the stream digest at EOF.
 
 ## Commit, concurrency and lifecycle
 

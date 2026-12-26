@@ -11,7 +11,8 @@ class UpdateControllerTest {
     private class Backend : UpdateBackend {
         override val installed=InstalledUpdateBuild("1.0.0",1,true)
         override var trustedInstallationConfigured=true
-        var preferences=UpdatePreferences();var checks=0;var downloads=0;var discarded=0;var closed=false;var allowed=true
+        var preferences=UpdatePreferences();var checks=0;var downloads=0;var discarded=0;var closed=false
+        var automaticEligibility: suspend () -> Boolean = { true }
         var load: suspend ()->Unit = {};var query: suspend ()->Unit = {};var downloading: suspend ((Long,Long,Boolean)->Unit)->Unit = {}
         var outcome=InstallHandoff.DELEGATED;var cancelled=false;var permissions=0;var failSave=false
         override suspend fun loadPreferences(): UpdatePreferences {load();return preferences}
@@ -20,7 +21,7 @@ class UpdateControllerTest {
         override suspend fun prepare(release: OfficialRelease,progress: (Long,Long,Boolean)->Unit): PreparedUpdate {downloads++;downloading(progress);return PreparedUpdate()}
         override suspend fun install(value: PreparedUpdate)=outcome
         override suspend fun discard() {discarded++}
-        override suspend fun automaticAllowed()=allowed
+        override suspend fun automaticAllowed()=automaticEligibility()
         override suspend fun installationCancelled()=cancelled.also {cancelled=false}
         override fun requestInstallPermission() {permissions++}
         override fun openOfficialPage()=Unit
@@ -43,13 +44,56 @@ class UpdateControllerTest {
     @Test fun automaticIsOptInBoundedForegroundOnlyAndDismissalPersists()=runTest {
         var now=100_000L;val b=Backend();val c=UpdateController(b,{now},StandardTestDispatcher(testScheduler));runCurrent()
         c.foreground();runCurrent();assertEquals(0,b.checks)
-        c.automatic(true);b.allowed=false;c.foreground();runCurrent();assertEquals(0,b.checks)
-        b.allowed=true;c.foreground();c.foreground();runCurrent();assertEquals(1,b.checks);assertTrue(c.state.value.notice)
+        c.automatic(true);b.automaticEligibility={false};c.foreground();runCurrent();assertEquals(0,b.checks)
+        b.automaticEligibility={true};c.foreground();c.foreground();runCurrent();assertEquals(1,b.checks);assertTrue(c.state.value.notice)
         c.later();runCurrent();assertEquals("v1.1.0",b.preferences.dismissedTag);assertFalse(c.state.value.notice)
         repeat(20) {c.foreground()};runCurrent();assertEquals(1,b.checks)
         now+=86_400_001;c.foreground();runCurrent();assertEquals(2,b.checks);assertFalse(c.state.value.notice)
         c.background();now+=86_400_001;runCurrent();assertEquals(2,b.checks)
         c.close();c.awaitClosed()
+    }
+    @Test fun delayedAutomaticEligibilityRespectsLifecycleConsentAndRecentChecks() = runTest {
+        val backend = Backend()
+        var eligibility = CompletableDeferred<Boolean>()
+        var probes = 0
+        backend.automaticEligibility = { probes++; eligibility.await() }
+        val controller = UpdateController(backend, { 100_000L }, StandardTestDispatcher(testScheduler))
+        try {
+            runCurrent()
+            controller.automatic(true)
+            controller.foreground()
+            runCurrent()
+            assertEquals(1, probes)
+            controller.background()
+            eligibility.complete(true)
+            runCurrent()
+            assertEquals(0, backend.checks, "A backgrounded app must not start a check")
+
+            eligibility = CompletableDeferred()
+            controller.foreground()
+            runCurrent()
+            assertEquals(2, probes)
+            controller.automatic(false)
+            eligibility.complete(true)
+            runCurrent()
+            assertEquals(0, backend.checks, "Opting out during eligibility must stop this check")
+
+            eligibility = CompletableDeferred()
+            controller.automatic(true)
+            controller.foreground()
+            runCurrent()
+            assertEquals(3, probes)
+            controller.check()
+            runCurrent()
+            assertEquals(1, backend.checks)
+            eligibility.complete(true)
+            runCurrent()
+            assertEquals(1, backend.checks, "The manual check already counted for this interval")
+        } finally {
+            eligibility.complete(false)
+            controller.close()
+            controller.awaitClosed()
+        }
     }
     @Test fun downloadsRequireTrustAndExplicitActionAndRejectStaleCompletion()=runTest {
         val b=Backend();val c=UpdateController(b,{1_000},StandardTestDispatcher(testScheduler));runCurrent();c.check();runCurrent();assertEquals(0,b.downloads)

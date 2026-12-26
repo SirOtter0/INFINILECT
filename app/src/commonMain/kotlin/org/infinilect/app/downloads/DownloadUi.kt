@@ -132,7 +132,8 @@ internal fun DownloadPanel(manager: OfflineDownloads,open: (Publication)->Unit,c
             Surface(Modifier.widthIn(max=620.dp).fillMaxWidth().heightIn(max=maxHeight),shape=MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(16.dp)) {
                     Text(s[UiText.DL_TITLE],style=MaterialTheme.typography.h6,modifier=Modifier.semantics {heading()})
-                    LazyColumn(Modifier.weight(1f,false),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    val list=rememberLazyListState()
+                    DesktopScrollbar(list,Modifier.weight(1f,false),gutter=16.dp) {bounds -> LazyColumn(bounds,state=list,verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         item {
                             Text(s[UiText.DL_LIFETIME],style=MaterialTheme.typography.caption)
                             Text(s.format(UiText.DL_USED,s.number(catalogue.usedBytes/1_048_576.0,1),s.number(catalogue.quotaBytes/1_048_576.0,0)))
@@ -161,7 +162,7 @@ internal fun DownloadPanel(manager: OfflineDownloads,open: (Publication)->Unit,c
                                 };Divider()
                             }
                         }
-                    }
+                    } }
                     TextButton(close,Modifier.align(Alignment.End).heightIn(min=48.dp)) {Text(s[UiText.CLOSE])}
                 }
             }

@@ -1,35 +1,14 @@
-# Contributing
+# Contributing to INFINILECT
 
-INFINILECT is in early development with its first Gutenberg search slice. Keep changes small and tied to the
-[v0.0.1 roadmap](docs/ROADMAP.md). Discuss substantial architecture changes in an
-issue and record accepted decisions in an ADR before expanding the module graph.
+Use the [issue forms](https://github.com/SirOtter0/INFINILECT/issues/new/choose) to discuss bugs and proposals. The v0.1.0 freeze prioritizes diagnosis, fixes and release documentation. Discuss larger changes against the [roadmap](ROADMAP.md). Report vulnerabilities through the [private security process](SECURITY.md).
 
-Use JDK 21 and the checked-in wrapper. Run `./gradlew build` before submitting a
-pull request, report the commands and results, and state any checks you could not
-perform. Install the Android SDK as described in README; shared Android host tests are
-`./gradlew :app:testAndroidHostTest :core:testAndroidHostTest`.
-Core and search/source tests are deterministic: `./gradlew :core:jvmTest :app:desktopTest`.
-The opt-in `./gradlew :app:gutenbergSearchCheck --args="shakespeare"` requests
-one real page and is not part of the normal build. For the desktop UI, also run
-`./gradlew :desktopApp:run` in a graphical session.
-Use Kotlin's official style. Add meaningful tests for domain invariants and new
-behavior. Keep README.md and README.es.md aligned when changing user-facing status
-or setup instructions. English is the shared language for code and architecture;
-Spanish contributions and discussions are welcome.
+Use JDK 21, the checked-in wrapper and the Android SDK listed in [README](README.md). Run the relevant tests with strict dependency verification and list commands, results and any checks still pending in your pull request.
 
-Keep core free of UI, HTTP clients, platform APIs and reader engines. Review a new
-dependency's version, license and transitive dependencies before adding it; update
-THIRD_PARTY_NOTICES.md and retain upstream notices for redistribution. Do not add
-libraries for features we have not implemented. Never commit credentials, fetched
-publications, caches or copyrighted fixtures without permission.
+~~~sh
+./gradlew --dependency-verification strict :core:jvmTest :app:desktopTest
+./gradlew --dependency-verification strict :core:testAndroidHostTest :app:testAndroidHostTest
+~~~
 
-By contributing to INFINILECT, you agree to distribute your contribution under
-GPL-3.0-or-later, the project's license (GNU GPL version 3 or, at your option, any
-later version). Add SPDX headers to original Kotlin source. Preserve existing
-attribution. Each contributor retains authorship and copyright in their
-contribution. No CLA or copyright assignment is required.
+Keep core free of UI, transport, platform APIs and reader engines. Use small synthetic or authorized fixtures and keep live provider requests outside deterministic tests. Preserve attribution, review any new dependency and update the third-party notices when licenses change. Keep the English, Spanish and Catalan READMEs aligned.
 
-Future source definitions are data interpreted by trusted engines. Do not submit
-arbitrary executable plugins, scripts, DRM bypasses or source integrations that
-violate the source's terms. Test parsing and routing with small legal fixtures;
-keep network integration tests explicit and separate from offline unit tests.
+Respect the [code of conduct](CODE_OF_CONDUCT.md). Contributions are licensed under GPL-3.0-or-later. Contributors retain copyright in their work and can use SPDX identifiers on original source files. The project requires neither a CLA nor copyright assignment. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

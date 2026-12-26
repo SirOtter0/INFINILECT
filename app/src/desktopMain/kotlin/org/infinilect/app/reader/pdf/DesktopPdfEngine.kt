@@ -9,14 +9,15 @@ import org.apache.pdfbox.pdfparser.PDFParser
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
 import org.apache.pdfbox.pdmodel.graphics.image.PDImage
+import org.apache.pdfbox.pdmodel.graphics.image.PDInlineImage
 import org.apache.pdfbox.cos.*
 import org.apache.pdfbox.rendering.*
 import org.apache.pdfbox.contentstream.operator.Operator
 import org.infinilect.core.*
 
 /** File-backed buffered random access, strict parsing, no mapping or full-source byte array.
- * All PDFBox/Java2D state lives here and is used under FilePdfPreparer's IO gate. */
-internal actual fun platformPdfEngine(): PdfEngine = PdfEngine { path -> DesktopPdfEngineDocument(path) }
+ * All PDFBox/Java2D state lives here. The application only runs it inside [PdfWorker]. */
+internal fun pdfBoxEngine(): PdfEngine = PdfEngine { path -> DesktopPdfEngineDocument(path) }
 
 private class DesktopPdfEngineDocument(path: Path) : PdfEngineDocument {
     private val document: PDDocument
@@ -53,12 +54,20 @@ private class DesktopPdfEngineDocument(path: Path) : PdfEngineDocument {
                     object : PageDrawer(parameters) {
                         init { setAnnotationFilter { false } }
                         override fun processOperator(operator: Operator, operands: MutableList<COSBase>) {
-                            if (operator.name == "BI") operator.imageParameters?.let { checkImageCodecs(it) }
+                            if (operator.name == "BI") operator.imageParameters?.let { checkImageCodecs(it, inline = true) }
                             super.processOperator(operator,operands)
                         }
                         override fun drawImage(image: PDImage) {
                             // PDFBox otherwise logs absent optional codecs and can omit an image.
-                            checkImageCodecs(image.cosObject)
+                            val inline = image is PDInlineImage
+                            checkImageCodecs(image.cosObject, inline)
+                            val width = image.width.toLong()
+                            val height = image.height.toLong()
+                            checkImageDimensions(width, height, sourcePixelLimit(image.cosObject, inline))
+                            // Default color spaces and embedded ICC profiles can replace the declared
+                            // components. An XObject's samples are still encoded at this point.
+                            if (width * height > PDF_IMAGE_MAX_PIXELS && !image.isStencil &&
+                                image.colorSpace.numberOfComponents > 3) throw PdfException(PdfFailure.LIMIT)
                             super.drawImage(image)
                         }
                     }
@@ -96,12 +105,63 @@ private class DesktopPdfEngineDocument(path: Path) : PdfEngineDocument {
     override fun close() { document.close() }
 }
 
+// Source image limits are independent of the much smaller page raster. A 25 MP
+// image accommodates ordinary 300 dpi A3 scans while bounding declared geometry.
+private const val PDF_IMAGE_MAX_SIDE = 16_384L
+private const val PDF_IMAGE_MAX_PIXELS = 25_000_000L
+// A4 and Letter scans at 600 dpi need up to 34.8 MP. Only simple images get this allowance.
+private const val PDF_SCAN_MAX_PIXELS = 36_000_000L
+private val scanFilters = setOf(COSName.FLATE_DECODE, COSName.LZW_DECODE, COSName.CCITTFAX_DECODE, COSName.DCT_DECODE)
+
+/** Chosen from the dictionary alone, before decoding. Missing, invalid or unusual values keep
+ * the ordinary limit, and so do inline images: PDFBox decodes those while constructing them.
+ * This bounds declared geometry only. It does not bound decompressed bytes or process memory. */
+private fun sourcePixelLimit(image: COSDictionary, inline: Boolean, mask: Boolean = false): Long =
+    if (!inline && isSimpleScan(image, mask)) PDF_SCAN_MAX_PIXELS else PDF_IMAGE_MAX_PIXELS
+
+private fun isSimpleScan(image: COSDictionary, mask: Boolean): Boolean {
+    val filter = image.getDictionaryObject(COSName.FILTER)
+    val filters = if (filter is COSArray) (0 until filter.size()).map { filter.getObject(it) } else listOfNotNull(filter)
+    if (filters.size > 1 || filters.any { it !in scanFilters }) return false
+    val bits = image.getDictionaryObject(COSName.BITS_PER_COMPONENT)
+    val space = image.getDictionaryObject(COSName.COLORSPACE, COSName.CS)
+    if (image.getDictionaryObject(COSName.IMAGE_MASK) == COSBoolean.TRUE)
+        return (bits == null || (bits as? COSInteger)?.longValue() == 1L) && (space == null || space == COSName.DEVICEGRAY)
+    if ((bits as? COSInteger)?.longValue() !in setOf(1L, 2L, 4L, 8L)) return false
+    // PDFBox decodes masks without calling drawImage, and an ICC profile can override /N. It also
+    // resolves masks without page resources, so only DeviceGray is certain to stay at one component.
+    if (mask) return space == COSName.DEVICEGRAY
+    // A color-key mask selects PDFBox's slower path with additional full-size buffers.
+    if (image.getDictionaryObject(COSName.MASK) is COSArray) return false
+    return space == COSName.DEVICEGRAY || space == COSName.DEVICERGB || isSimpleIccSpace(space)
+}
+
+/** Other array color spaces carry operands this check does not validate, so they are not accepted. */
+private fun isSimpleIccSpace(space: COSBase?): Boolean {
+    if (space !is COSArray || space.size() != 2 || space.getObject(0) != COSName.ICCBASED) return false
+    val components = (space.getObject(1) as? COSStream)?.getDictionaryObject(COSName.N) as? COSInteger
+    return components?.longValue() == 1L || components?.longValue() == 3L
+}
+
+private fun checkImageDimensions(width: Long?, height: Long?, maxPixels: Long) {
+    if (width != null && width !in 1..PDF_IMAGE_MAX_SIDE ||
+        height != null && height !in 1..PDF_IMAGE_MAX_SIDE ||
+        width != null && height != null && width * height > maxPixels
+    ) throw PdfException(PdfFailure.LIMIT)
+}
+
 /** Include image masks: PDFBox can decode them inside getImage without drawImage callbacks. */
-private fun checkImageCodecs(image: COSDictionary) {
+private fun checkImageCodecs(image: COSDictionary, inline: Boolean = false) {
     val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<COSDictionary,Boolean>())
     fun inspect(dictionary:COSDictionary,depth:Int) {
         if (depth > 16 || visited.size >= 32) throw PdfException(PdfFailure.LIMIT)
         if (!visited.add(dictionary)) throw PdfException(PdfFailure.MALFORMED)
+        fun dimension(full: COSName, short: COSName): Long? {
+            val value = dictionary.getDictionaryObject(full, short) ?: return null
+            return (value as? COSInteger)?.longValue() ?: throw PdfException(PdfFailure.MALFORMED)
+        }
+        checkImageDimensions(dimension(COSName.WIDTH, COSName.W), dimension(COSName.HEIGHT, COSName.H),
+            sourcePixelLimit(dictionary, inline, mask = depth > 0))
         val filter=dictionary.getDictionaryObject(COSName.FILTER)
         val names=when(filter) {
             is COSName -> listOf(filter)

@@ -80,7 +80,7 @@ lifetime changes.
 
 | Resource | Limit / ownership |
 | --- | --- |
-| Cover cache | 24 entries including pending/negative/pinned; one load/decode/conversion; each bitmap <=192×288. Resident pixels at the maximum dimensions total 5,308,416 bytes (5.0625 MiB ARGB), excluding temporary decode/GPU/framework costs. The read index references these entries, not another cache. No disk thumbnails. |
+| Cover cache | 24 entries on Android (Desktop has 96, see `coverEntries`) including pending/negative/pinned; one load/decode/conversion; each bitmap <=192×288. Resident pixels at the maximum dimensions total 5,308,416 bytes (5.0625 MiB ARGB), excluding temporary decode/GPU/framework costs. The read index references these entries, not another cache. No disk thumbnails. Visible covers beyond the limit wait without artwork for the first free entry. |
 | Collection presentation | Library repository limit 1000; History UI reads 50; progress source retains 64 records plus <=8 Home summaries. The read-only index contains <=72 publication IDs. Lazy item conversions do not duplicate an entire publication. |
 | Discovery | Two active metadata requests, eight cached 25-entry pages, five-minute TTL; <=100 loaded Search entries per source; no new background prefetch. |
 | EPUB | 128 blocks/65,536 text units per semantic window, two retained windows. Existing indexes, append limits and translated-text budgets are unchanged. |

@@ -6,6 +6,7 @@ import java.io.*
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.file.*
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
@@ -100,7 +101,7 @@ internal class FileLocalPublicationSource(
                 return@operation previous.publication
             }
             val committed = entries(base)
-            val used = committed.sumOf { readRecord(it, it.fileName.toString().removeSuffix(".import"))?.size ?: maxTotalBytes }
+            val used = committed.sumOf(::payloadUsage)
             if (committed.size >= maxEntries || total > maxTotalBytes - used) fail(ImportFailure.LIMIT)
             val publication = validate(payload, key, fallbackTitle(selection.displayName))
             val record = Record(publication, total)
@@ -114,6 +115,9 @@ internal class FileLocalPublicationSource(
             partial = null
             forceDirectory(base)
             publication
+        } catch (_: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            fail(ImportFailure.TRANSFER)
         } finally {
             content?.let { contents.remove(it); try { it.close() } catch (_: Exception) { } }
             partial?.let(::deletePartial)
@@ -342,6 +346,18 @@ internal class FileLocalPublicationSource(
         }
     } catch (_: Exception) { null } }
 
+    /** Quota covers committed payload bytes, including payloads with unreadable metadata. */
+    private fun payloadUsage(entry: Path): Long {
+        if (!Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) fail(ImportFailure.STORAGE)
+        val attributes = try {
+            Files.readAttributes(entry.resolve("payload"), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        } catch (_: NoSuchFileException) {
+            return 0L
+        }
+        if (!attributes.isRegularFile) fail(ImportFailure.STORAGE)
+        return attributes.size().coerceAtMost(maxTotalBytes)
+    }
+
     private suspend fun hashPayload(path: Path, expected: Long): String {
         val content = payloadContent(path, expected, null)
         val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(BUFFER_BYTES)
@@ -354,7 +370,8 @@ internal class FileLocalPublicationSource(
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) != expected) fail(ImportFailure.STORAGE)
         val input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)
         return object : ResourceContent {
-            private val done = AtomicBoolean(); private val hash = MessageDigest.getInstance("SHA-256")
+            private val done = AtomicBoolean()
+            private val hash = digest?.let { MessageDigest.getInstance("SHA-256") }
             private var read = 0L; private var ended = false
             override val sizeBytes = expected
             override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -364,8 +381,12 @@ internal class FileLocalPublicationSource(
                     currentCoroutineContext().ensureActive(); check(!done.get())
                     if (ended) return@withContext -1
                     val n = input.read(buffer,offset,minOf(length.toLong(),BUFFER_BYTES.toLong(),expected-read+1).toInt())
-                    if (n == -1) { if (read != expected || digest != null && hash.digest().hex() != digest) fail(ImportFailure.TRANSFER); ended = true }
-                    else { if (n <= 0 || read+n > expected) fail(ImportFailure.TRANSFER); read += n; hash.update(buffer,offset,n) }
+                    if (n == -1) {
+                        if (read != expected) fail(ImportFailure.TRANSFER)
+                        if (hash != null && hash.digest().hex() != digest) fail(ImportFailure.TRANSFER)
+                        ended = true
+                    }
+                    else { if (n <= 0 || read+n > expected) fail(ImportFailure.TRANSFER); read += n; hash?.update(buffer,offset,n) }
                     n
                 } } catch (e: Throwable) { close(); throw e }
             }

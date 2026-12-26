@@ -52,12 +52,13 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = strings[UiText.UI_SEARCH_DISCOVER] }.padding(horizontal = 16.dp)) {
         val headerLimit = maxHeight / 2
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.fillMaxWidth().heightIn(max = headerLimit).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val headerScroll = rememberScrollState()
+            DesktopScrollbar(headerScroll, gutter = 16.dp) { bounds -> Column(bounds.fillMaxWidth().heightIn(max = headerLimit).verticalScroll(headerScroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Bubble only unhandled keys: focused trailing buttons must own Enter.
                     OutlinedTextField(state.query, controller::edit, Modifier.weight(1f).onKeyEvent {
                         if (it.type == KeyEventType.KeyDown && it.key == Key.Enter) { controller.submit(); true } else false
-                    }, label = { Text(strings[UiText.UI_TITLE_AUTHOR_OR_KEYWORD]) }, singleLine = true,
+                    }, label = { Text(strings[UiText.UI_TITLE_AUTHOR_OR_KEYWORD]) }, singleLine = true, shape = MaterialTheme.shapes.medium, colors = searchFieldColors(),
                         trailingIcon = if (state.query.isNotEmpty()) ({
                             IconButton({ controller.edit("") }, Modifier.size(48.dp).semantics { contentDescription = strings[UiText.UI_CLEAR_SEARCH] }) { CloseSearchIcon() }
                         }) else null,
@@ -77,8 +78,8 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
                     state.language?.let { language -> FilterChoice(strings.status(DISCOVERY_LANGUAGES.getValue(language)), true) { controller.language(null) } }
                     TextButton(controller::resetFilters, Modifier.heightIn(min = 48.dp)) { Text(strings[UiText.UI_RESET_FILTERS]) }
                 }
-            }
-            LazyVerticalGrid(GridCells.Adaptive(148.dp), Modifier.weight(1f).fillMaxWidth(), state = position,
+            } }
+            DesktopScrollbar(position, Modifier.weight(1f), gutter = 16.dp) { bounds -> LazyVerticalGrid(GridCells.Adaptive(148.dp), bounds.fillMaxWidth(), state = position,
                 contentPadding = PaddingValues(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "status", contentType = "status") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,11 +170,12 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
                         Text(strings[UiText.UI_CATALOG_PRESENCE_IS_NOT_PERMISSION_TO_DOWNLOAD_OR_PROOF_OF_RIGHTS_IN_YOUR_COUNTR], style = MaterialTheme.typography.caption)
                     }
                 }
-            }
+            } }
         }
         if (filters) AlertDialog(onDismissRequest = { filters = false }, title = { Text(strings[UiText.UI_FILTERS]) },
             text = {
-                Column(Modifier.heightIn(max = maxHeight * .6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val scroll = rememberScrollState()
+                DesktopScrollbar(scroll, gutter = 16.dp) { bounds -> Column(bounds.heightIn(max = maxHeight * .6f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(strings[UiText.UI_SOURCES], style = MaterialTheme.typography.subtitle2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         application.catalogOptions.forEach { option -> FilterChoice(
@@ -189,14 +191,14 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Genre.entries.forEach { genre -> FilterChoice(strings.status(genre.label), state.genre == genre) { controller.genre(genre.takeUnless { it == state.genre }) } }
                     }
-                }
+                } }
             }, confirmButton = { TextButton({ filters = false }, Modifier.heightIn(min = 48.dp)) { Text(strings[UiText.DONE]) } },
             dismissButton = { TextButton(controller::resetFilters, Modifier.heightIn(min = 48.dp)) { Text(strings[UiText.UI_RESET_FILTERS]) } })
         if (help) AlertDialog(onDismissRequest = { help = false }, title = { Text(strings[UiText.UI_ABOUT_CATALOG_SEARCH]) },
-            text = { Column(Modifier.heightIn(max = maxHeight * .6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            text = { val scroll = rememberScrollState(); DesktopScrollbar(scroll, gutter = 16.dp) { bounds -> Column(bounds.heightIn(max = maxHeight * .6f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (controller.hasReadableSources) Text(strings[UiText.WIKI_SEARCH_AUTO_NOTE])
                 Text(strings[UiText.UI_SUBJECTS_SEARCH_INTERNET_ARCHIVE_S_LIMITED_CC0_TEXT_CATALOG_NOT_THE_WHOLE_ARCHIV]); Text(strings[UiText.UI_LANGUAGES_FILTER_RETURNED_METADATA_MISSING_LANGUAGE_IS_EXCLUDED]); Text(strings[UiText.UI_CATALOG_PRESENCE_IS_NOT_PERMISSION_TO_DOWNLOAD_OR_PROOF_OF_RIGHTS_IN_YOUR_COUNTR]); Text(strings[UiText.DISCOVERY_PRIVACY]); Text(strings[UiText.UI_ADVERTISED_GUTENBERG_THUMBNAILS_ARE_OPTIONAL_OTHER_OR_UNAVAILABLE_ARTWORK_USES_A])
-            } }, confirmButton = { TextButton({ help = false }) { Text(strings[UiText.DONE]) } })
+            } } }, confirmButton = { TextButton({ help = false }) { Text(strings[UiText.DONE]) } })
     }
     detail?.let { entry ->
         DiscoveryDetails(entry, application) {
@@ -247,7 +249,7 @@ internal fun DiscoveryTile(entry: DiscoveryEntry, application: ApplicationSessio
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Reuse owned local art or a source-advertised bounded thumbnail; never acquire book bytes.
         HomeCover(entry.publication, if (entry.thumbnail != null || entry.publication.id.sourceId.value == "local-imports") application.covers else null,
-            null, false, Modifier.align(Alignment.CenterHorizontally)) { open() }
+            null, false, Modifier.align(Alignment.CenterHorizontally), caption = true) { open() }
         // LazyRow measures only its active children. Reserve the same scalable text slots
         // so missing metadata or a wrapped attribution cannot rebase the vertical Home list
         // as different cards enter the horizontal viewport. Empty slots invent no metadata.

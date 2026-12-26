@@ -16,10 +16,12 @@ import org.infinilect.core.*
 import java.nio.file.Path
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.*
+import org.junit.Rule
 
 /** Actual shared dialogs/controls at narrow, large-font sizes. Not a physical Android test. */
 @OptIn(ExperimentalComposeUiApi::class,ExperimentalCoroutinesApi::class)
 class CatalogPublicationUiTest {
+    @get:Rule val uiThread = UiThread()
     private val id=PublicationId(SourceId("catalog-fixture"),"101")
     private val book=Publication(id,"Original metadata 世界",PublicationType.DOCUMENT,sourceUrl="https://es.wikisource.org/wiki/Original")
     private fun table(language:String):LocalizedStrings {

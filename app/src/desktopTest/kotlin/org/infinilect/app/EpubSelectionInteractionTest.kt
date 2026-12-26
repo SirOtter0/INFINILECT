@@ -23,10 +23,12 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.infinilect.app.reader.epub.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Actual public SelectionState + pointer events. Headless Desktop is not Android acceptance. */
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalComposeUiApi::class)
 class EpubSelectionInteractionTest {
+    @get:Rule val uiThread = UiThread()
     private fun walk(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::walk)
     private inner class Fixture(val scope: TestScope) : AutoCloseable {
         val selection = SelectionState()

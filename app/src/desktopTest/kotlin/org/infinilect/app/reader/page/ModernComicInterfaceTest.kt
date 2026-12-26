@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.*
 import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.semantics.*
@@ -23,10 +25,13 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.test.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 /** Shared UI with original generated artwork; synthetic pointer/render clocks, no sleeps. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ModernComicInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private class Comic : PageDocument {
         override val publicationId=PublicationId(SourceId("original-fixture"),"pr30")
         override val progressId=ReadingProgressId(publicationId,"page-sequence",PublicationFormat.PAGES)
@@ -115,6 +120,50 @@ class ModernComicInterfaceTest {
         }
         assertFalse(f.nodes().any{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text in listOf("Previous","Next","Hide")}==true})
     }}
+    /** Every mode and layout must be on screen in the half-open sheet, without dragging it. */
+    @Test fun halfOpenReadingSheetShowsEveryModeAndLayout()=runTest {
+        for((w,h)in listOf(1000 to 700,390 to 780))Fixture(this,w,h).use {f->
+            f.start();f.center();f.click("Reading mode");f.draw(24)
+            assertTrue(f.nodes().any{it.config.getOrNull(SemanticsProperties.StateDescription)=="Half expanded"})
+            for(label in listOf("Left-to-right","Right-to-left (manga)","Vertical","Webtoon","Single page","Double page")) {
+                val bounds=assertNotNull(f.nodes().firstOrNull{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text==label}==true},label).boundsInWindow
+                assertTrue(bounds.height>=16&&bounds.top>=0&&bounds.bottom<=h,"$label at ${w}x$h: $bounds")
+            }
+            f.key(Key.Escape);f.draw(24)
+        }
+    }
+    @Test fun sheetScrimDarkensThePageInBothThemes()=runTest {
+        for(dark in listOf(false,true))Fixture(this).use {f->
+            f.systemDark=dark;f.start();f.center()
+            fun light():Double {val pixels=f.scene.render(f.test.testScheduler.currentTime*1_000_000).use{it.toComposeImageBitmap().toPixelMap()}
+                var sum=0.0;for(x in 0 until 390 step 13)for(y in 80 until 300 step 11){val c=pixels[x,y];sum+=c.red+c.green+c.blue};return sum}
+            val before=light();f.click("Reading mode");f.draw(24)
+            assertTrue(before>0&&light()<before*.75,"dark=$dark")
+            f.key(Key.Escape);f.draw(24)
+        }
+    }
+    private val windows=listOf(390 to 780,1280 to 800,640 to 240)
+    private fun Fixture.mouse(type:PointerEventType,at:Offset,frames:Int=24){scene.sendPointerEvent(type,at,type=PointerType.Mouse,timeMillis=test.testScheduler.currentTime);draw(frames)}
+    /** A hover label is a separate layer: covering its own button would swallow the click. */
+    @Test fun backAcceptsAMouseClickWhileItsHoverLabelIsShown()=runTest {
+        for((w,h)in windows)Fixture(this,w,h).use {f->
+            f.start();f.center();val back=assertNotNull(f.text("Back")).boundsInRoot.center
+            f.mouse(PointerEventType.Move,back,1);f.mouse(PointerEventType.Press,back,1);f.mouse(PointerEventType.Release,back)
+            assertEquals(1,f.exits,"Back ignored the mouse at ${w}x$h")
+        }
+    }
+    @Test fun hoverLabelsStayInsideTheWindowWithoutCoveringTheirButton()=runTest {
+        for((w,h)in windows)Fixture(this,w,h).use {f->
+            f.start();f.center()
+            for(label in listOf("Next","Settings","Back")) {
+                val button=assertNotNull(f.text(label)).boundsInRoot
+                f.mouse(PointerEventType.Move,button.center)
+                val shown=assertNotNull(f.nodes().firstOrNull{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text==label}==true},"$label label is shown at ${w}x$h").boundsInRoot
+                assertFalse(shown.overlaps(button),"$label label $shown covers its button $button at ${w}x$h")
+                assertTrue(shown.top>=0&&shown.left>=0&&shown.right<=w&&shown.bottom<=h,"$label label $shown leaves ${w}x$h")
+            }
+        }
+    }
     private fun Fixture.sheet()=nodes().first {it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Reader settings sheet")==true}
     @Test fun sheetOpensHalfExpandsCollapsesAndOutsideDismissesWithoutASeek()=runTest {Fixture(this).use {f->
         f.start();val before=f.reader.state.value;f.center();f.click("Reading mode");f.draw(24)

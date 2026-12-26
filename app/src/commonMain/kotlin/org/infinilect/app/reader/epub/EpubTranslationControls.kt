@@ -76,7 +76,8 @@ internal fun EpubSelectionTranslationPanel(translation: EpubTranslationControlle
     val state by translation.state.collectAsState()
     val clipboard = LocalClipboardManager.current
     EpubControlPanel(strings[UiText.TRANSLATION_SELECTION], maxHeight, translation::dismissSelection) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scroll = rememberScrollState()
+        DesktopScrollbar(scroll, Modifier.weight(1f, fill = false), gutter = 16.dp) { bounds -> Column(bounds.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             state.model?.let { Text("${strings.language(it.pair.source)} → ${strings.language(it.pair.target)}", style = MaterialTheme.typography.subtitle2) }
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.selectionResult?.let { result ->
@@ -89,6 +90,6 @@ internal fun EpubSelectionTranslationPanel(translation: EpubTranslationControlle
                 TextButton(translation::retrySelection, enabled = !state.selection.isNullOrBlank()) { Text(strings[UiText.RETRY]) }
             }
             if (state.busy) TextButton(translation::cancel) { Text(strings[UiText.CANCEL]) }
-        }
+        } }
     }
 }

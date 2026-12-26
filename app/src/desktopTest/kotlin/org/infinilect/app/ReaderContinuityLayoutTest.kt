@@ -17,10 +17,12 @@ import org.infinilect.app.reader.pdf.*
 import org.infinilect.app.progress.ProgressPersistence
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real presentation lifecycle/reflow with synthetic semantics and virtual clocks. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ReaderContinuityLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private class Scene(val scope: TestScope) : AutoCloseable {
         val scene = ImageComposeScene(700, 600, Density(1f), coroutineContext = StandardTestDispatcher(scope.testScheduler))
         var mounted by mutableStateOf(true)
@@ -53,7 +55,9 @@ class ReaderContinuityLayoutTest {
             assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
             val layout = layouts.single()
             val y = (viewport.positionInRoot.y + topPadding - node.positionInRoot.y).coerceAtLeast(0f)
-            val line = layout.getLineForVerticalPosition(y)
+            // Skiko's vertical hit test can still return the previous line just
+            // inside this line's top. Measure which visual line crosses the viewport.
+            val line = (0 until layout.lineCount).lastOrNull { layout.getLineTop(it) <= y } ?: 0
             val points = TextLocations(text)
             return points.locator(layout.getLineStart(line)).codePointOffset.toInt() until
                 points.locator(layout.getLineEnd(line)).codePointOffset.toInt()

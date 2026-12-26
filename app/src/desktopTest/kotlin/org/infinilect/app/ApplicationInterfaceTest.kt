@@ -4,6 +4,7 @@ package org.infinilect.app
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Density
@@ -16,11 +17,13 @@ import org.infinilect.app.reader.OpenPublicationState
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Shared Android-sized and Desktop-sized layouts in a real headless Compose scene.
  * This is UI/semantics evidence, not physical Android or native Desktop acceptance. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ApplicationInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     @Test fun readerProgressDoesNotRecomposeTheApplicationShell() = runTest {
         Fixture(this).use { f ->
             f.app.openSaved(PublicationSnapshot.from(f.source.books[0])); f.pump()
@@ -149,7 +152,7 @@ class ApplicationInterfaceTest {
         val descriptions = PublicationDescriptions({ descriptionLoads++; synopsis }, dispatcher)
         val owner = ApplicationSources(listOf(SourceOption("Original fixtures",source,textReadingEnabled=true)),
             progress=progress, collections=collections, localImports=importer, appearance=settings, covers=if(artwork) covers else null, descriptions=descriptions, sessionDispatcher=dispatcher) {}
-        val app = owner.applicationSession()
+        val app = ApplicationSession(owner, scope.backgroundScope, dispatcher).also(owner::attach)
         var back: (() -> Unit)? = null
         var appAppearance: ReaderAppearance? = null
         var appearanceReports = 0
@@ -189,6 +192,11 @@ class ApplicationInterfaceTest {
             val scroll=nodes().first { it.config.getOrNull(SemanticsActions.ScrollToIndex)?.action!=null }
             assertTrue(scroll.config[SemanticsActions.ScrollToIndex].action!!.invoke(index));pump()
         }
+        fun drag(from: Offset, to: Offset) = scene.dragMouse(from,to,{scope.testScheduler.currentTime},::pump)
+        fun resize(width: Int, height: Int) { scene.constraints=androidx.compose.ui.unit.Constraints.fixed(width,height);pump() }
+        /** Every title that can be read, with its place in the window. */
+        fun titles() = nodes().mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
+            ?.takeIf {it.startsWith("Original publication")&&node.boundsInRoot.height>10}?.let {it to node.boundsInRoot} }.toMap()
         override fun close() { scene.close();owner.close();covers.close();scope.runCurrent() }
     }
 
@@ -236,6 +244,26 @@ class ApplicationInterfaceTest {
             assertEquals(0,f.source.metadataCalls);assertEquals(0,f.source.acquisitions)
             f.click("Close");assertEquals(Destination.LIBRARY,f.app.destination.value)
             assertFalse(f.visible("Publication details"))
+        }
+    }
+    @Test fun libraryAndHistoryRenderDiskProgressWithAnEmptySessionCache() = runTest {
+        Fixture(this, width = 1280, height = 800).use { f ->
+            val book = f.source.books.first()
+            val historyOnly = PublicationSnapshot.from(f.source.books[3])
+            f.data.opened[historyOnly.id] = HistoryEntry(historyOnly, 4)
+            f.saved += ReadingProgress(ReadingProgressId(book.id, "text", PublicationFormat.TEXT),
+                ReadingLocator.Text(4, 10), .4, 1)
+            f.saved += ReadingProgress(ReadingProgressId(historyOnly.id, "text", PublicationFormat.TEXT),
+                ReadingLocator.Text(7, 10), .7, 1)
+            assertTrue(f.progress.recentProgress.value.isEmpty())
+            f.app.collections.refreshHistory()
+            f.nav(Destination.LIBRARY)
+            val cover = f.nodes().single { f.has(it, "Cover for ${book.title}") && isCover(it) }
+            assertEquals("40% read", cover.config[SemanticsProperties.StateDescription])
+            f.nav(Destination.HISTORY)
+            assertTrue(f.visible("70% read"))
+            assertTrue(f.progress.recentProgress.value.isEmpty())
+            assertEquals(0, f.source.acquisitions)
         }
     }
     @Test fun historyClearConfirmationKeepsLibraryAndProgress() = runTest {
@@ -286,6 +314,16 @@ class ApplicationInterfaceTest {
             f.app.back();f.pump();assertEquals(Destination.HISTORY,f.app.destination.value)
         }
     }
+    @Test fun desktopKeyboardDestinationsSurviveTheFocusedControlLeavingTheScreen() = runTest {
+        Fixture(this,1280,800,firstRun=true).use { f ->
+            // A real click moves the focus to the button, which then disappears with its card.
+            val at=f.nodes().last {f.has(it,"Set up later")}.boundsInRoot.center
+            f.scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press,at);f.pump()
+            f.scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release,at);f.pump()
+            assertFalse(f.visible("Set up later"))
+            f.scene.sendKeyEvent(KeyEvent(Key.Two,KeyEventType.KeyDown,isAltPressed=true));f.pump();assertEquals(Destination.LIBRARY,f.app.destination.value)
+        }
+    }
     @Test fun desktopKeyboardDestinationsAndEscapeDetailsRemainAccessible() = runTest {
         Fixture(this,1280,800).use { f ->
             f.scene.sendKeyEvent(KeyEvent(Key.Five,KeyEventType.KeyDown,isAltPressed=true));f.pump()
@@ -296,6 +334,106 @@ class ApplicationInterfaceTest {
         }
     }
 
+    private fun Fixture.focusSearchField() {
+        nav(Destination.SEARCH)
+        val at=nodes().single {it.config.getOrNull(SemanticsActions.SetText)!=null}.boundsInRoot.center
+        scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press,at)
+        scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release,at);pump()
+    }
+    /** Spanish keyboards write @ and # with AltGr and the digits of the Alt shortcuts. */
+    @Test fun altGrWritesItsCharacterWithoutLeavingSearch() = runTest {
+        // Windows reports AltGr alone or together with the Ctrl it simulates.
+        for (ctrl in listOf(false,true)) Fixture(this,1280,800).use { f ->
+            f.focusSearchField()
+            f.scene.pressKey(Key.Two,writes='@',altGr=true,ctrl=ctrl);f.pump()
+            f.scene.pressKey(Key.Three,writes='#',altGr=true,ctrl=ctrl);f.pump()
+            assertEquals(Destination.SEARCH,f.app.destination.value)
+            assertEquals("@#",f.app.discovery.state.value.query)
+        }
+    }
+    @Test fun altDigitNavigatesFromSearchWithoutWritingTheDigit() = runTest {
+        Fixture(this,1280,800).use { f ->
+            f.focusSearchField()
+            // KEY_TYPED arrives while the field is still on screen, and Alt+4 never leaves it.
+            f.scene.pressKey(Key.Two,writes='2',alt=true);f.pump()
+            assertEquals(Destination.LIBRARY,f.app.destination.value)
+            assertEquals("",f.app.discovery.state.value.query)
+            f.focusSearchField()
+            f.scene.pressKey(Key.Four,writes='4',alt=true);f.pump()
+            assertEquals(Destination.SEARCH,f.app.destination.value)
+            assertEquals("",f.app.discovery.state.value.query)
+            f.scene.pressKey(Key.Two,writes='@',altGr=true);f.scene.pressKey(Key.Two,writes='2');f.pump()
+            assertEquals("@2",f.app.discovery.state.value.query)
+        }
+    }
+
+    @Test fun ctrlAltDigitIsNotANavigationShortcut() = runTest {
+        Fixture(this,1280,800).use { f ->
+            f.focusSearchField()
+            f.scene.pressKey(Key.Two,alt=true,ctrl=true);f.pump()
+            assertEquals(Destination.SEARCH,f.app.destination.value)
+        }
+    }
+
+    @Test fun screensCanBeDraggedFromTheRightEdgeOfTheWindow() = runTest {
+        val missing=mutableListOf<Destination>()
+        for (destination in applicationDestinations) Fixture(this,1280,440,count=60).use { f ->
+            f.nav(destination)
+            if (destination==Destination.SEARCH) {f.app.discovery.filter(f.source.id);f.app.discovery.edit("original");f.app.discovery.submit();f.pump()}
+            val area=f.nodes().verticalScroller();val top=area.boundsInRoot.top+20
+            fun position()=f.nodes().first {it.id==area.id}.verticalScroll!!.value()
+            assertEquals(0f,position())
+            f.drag(Offset(1276f,top),Offset(1276f,top+90))
+            if (position()==0f) missing += destination
+        }
+        assertEquals(emptyList(),missing,"Every screen must follow its scrollbar")
+    }
+    @Test fun theEndOfTheBarIsTheEndOfTheLibrary() = runTest {
+        // Seven columns under a full-width header: the last row has only three covers.
+        Fixture(this,1280,440,count=59).use { f ->
+            f.nav(Destination.LIBRARY)
+            f.drag(Offset(1276f,76f),Offset(1276f,460f))
+            val scroll=f.nodes().filter {it.verticalScroll!=null}.maxBy {it.boundsInRoot.height}.verticalScroll!!
+            assertTrue(scroll.value()>0);assertEquals(scroll.maxValue(),scroll.value())
+            assertTrue(f.visible("Original publication 9"))
+        }
+    }
+    @Test fun maximizingAndRestoringLeavesTheLibraryWhereItWas() = runTest {
+        // The middle of the list and its end, where the larger window shows other first rows.
+        for (index in listOf(44,119)) Fixture(this,1000,700,count=120).use { f ->
+            f.nav(Destination.LIBRARY);f.reach(index);val before=f.titles();assertTrue(before.size>5)
+            repeat(3) {
+                f.resize(1920,1040);assertTrue(before.keys.first() in f.titles(),"The place remains visible")
+                f.resize(1000,700);assertEquals(before,f.titles())
+            }
+        }
+    }
+    @Test fun scrollingTheMaximizedLibraryChoosesTheNewPlace() = runTest {
+        Fixture(this,1000,700,count=120).use { f ->
+            f.nav(Destination.LIBRARY);f.reach(44);val before=f.titles().keys
+            f.resize(1920,1040);f.reach(12);val chosen=f.titles().keys.first()
+            f.resize(1000,700)
+            assertTrue(chosen in f.titles());assertNotEquals(before,f.titles().keys)
+        }
+    }
+    @Test fun panelsCanBeDraggedFromTheirRightEdge() = runTest {
+        val panels=mapOf<String,(Fixture)->Unit>(
+            "details" to {f->f.nav(Destination.HISTORY);f.click("Details for Original publication 2")},
+            "profile" to {f->f.nav(Destination.SETTINGS);f.click("Edit profile")},
+            "country" to {f->f.nav(Destination.SETTINGS);f.click("Edit profile");f.click(UiText.CHOOSE_COUNTRY.fallback)},
+            "language" to {f->f.nav(Destination.SETTINGS);f.click(UiText.LANGUAGE_TRANSLATION.fallback)},
+        )
+        for ((name,open) in panels) Fixture(this,1000,360,synopsis="A second paragraph explores the changing seasons. ".repeat(40)).use { f ->
+            open(f)
+            fun scroller()=f.nodes().last {it.verticalScroll!=null}
+            assertEquals(0f,scroller().verticalScroll!!.value(),name);assertTrue(scroller().verticalScroll!!.maxValue()>0,name)
+            // The panel around the text: the widest parent that does not fill the window.
+            val edge=generateSequence(scroller()) {it.parent}.map {it.boundsInRoot}.filter {it.width<1000}.maxOf {it.right}-4
+            val top=scroller().boundsInRoot.top+20
+            f.drag(Offset(edge,top),Offset(edge,top+90))
+            assertTrue(scroller().verticalScroll!!.value()>0,"The $name panel must follow its scrollbar")
+        }
+    }
     @Test fun importFailureIsVisibleAndRetrySuccessAddsMembershipAndHistory() = runTest {
         Fixture(this,count=0).use { f ->
             f.selectFile=true;f.importFailure=true;f.click("Import local file")

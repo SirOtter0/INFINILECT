@@ -17,10 +17,13 @@ import org.infinilect.app.ui.*
 import org.infinilect.core.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 /** Real shared Compose at Android/Desktop dimensions, not physical Android validation. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class SourceVisibilityInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private fun tables()=runBlocking {
         deviceInterfaceLanguage();val previous=Locale.getDefault()
         try {interfaceLanguages.associateWith {language->applyInterfaceLanguage(language);loadInterfaceStrings(getSystemResourceEnvironment())}}

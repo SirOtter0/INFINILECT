@@ -139,15 +139,49 @@ class LibraryOrganizationStoreTest {
         canceled.close();val s=store();val entry=success(s.library.get(p.id))!!
         assertFalse(entry.favorite);assertTrue(entry.tags.isEmpty());assertEquals(listOf(tag),success(s.library.tags()));s.close()
     }
+    private inline fun <T> timedPhase(name: String, block: () -> T): T {
+        val start = System.nanoTime()
+        try { return block() } finally {
+            println("Library $name: ${(System.nanoTime() - start) / 1_000_000.0} ms")
+        }
+    }
+
+    // Real IO benchmark. The workflow bounds the run. Coroutine virtual time cannot
+    // separate filesystem durability latency from scheduling and runner load.
+    @Test fun fiveThousandIndividualDurableInserts() = runBlocking {
+        val s = SqlCollectionsStore({ timedPhase("SQLite and SQLDelight initialization") { driver() } })
+        try {
+            val publications = timedPhase("prepare publications") { List(5000) { publication("$it") } }
+            timedPhase("5000 individual synchronous transactions including dispatch and lock waits") {
+                for (p in publications) success(s.library.put(p, 1))
+            }
+            val saved = timedPhase("query persisted metadata") { success(s.library.list()) }
+            assertEquals(publications.toSet(), saved.map { it.publication }.toSet())
+        } finally { timedPhase("close") { s.close() } }
+    }
+
     @Test fun fiveThousandEntriesAndAtomicBatchStayWithinExistingDatabaseBudget() = runTest {
         val s=store();val publications=List(5000) {publication("$it")}
-        for(p in publications) success(s.library.put(p,1))
+        driver().use { driver ->
+            val db = org.infinilect.app.collections.database.LocalCollectionsDatabase(driver)
+            db.transaction {
+                for (p in publications) {
+                    val q = db.collectionsQueries
+                    q.libraryPut(p.id.sourceId.value, p.id.localId, p.title, p.type.name, p.sourceUrl, p.rights,
+                        1, null, LibraryReadingState.NOT_STARTED.key)
+                    p.authors.forEachIndexed { index, author ->
+                        q.libraryAuthorsPut(p.id.sourceId.value, p.id.localId, index.toLong(), author)
+                    }
+                }
+            }
+        }
         val ids=publications.map {it.id}.toSet()
         val samples=List(5) { iteration ->
             val start=System.nanoTime()
             success(s.library.organize(ids,LibraryOrganizationChange(favorite=iteration%2==0)))
             (System.nanoTime()-start)/1_000_000.0
         }
+        println("Library 5000-row transactions (ms): $samples")
         System.getenv("INFINILECT_LIBRARY_METRICS")?.let {directory ->
             val path=Path.of(directory);require(path.isAbsolute);Files.createDirectories(path)
             Files.writeString(path.resolve("library-batch-host-${System.getProperty("infinilect.test.platform","jvm")}.txt"),

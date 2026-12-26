@@ -92,6 +92,19 @@ class PublicationCoversTest {
     @Test fun fallbackColorsAreDeterministicAndPublicationSpecific() {
         val first=coverPaletteIndex(id(0)); assertEquals(first, coverPaletteIndex(id(0)))
         assertTrue((0..100).map { coverPaletteIndex(id(it)) }.toSet().size == 4)
+        assertEquals(coverInks.size, 4)
+    }
+    @Test fun printedCoversOfOneGroundStillUseEverySecondInkButNeverTheirOwn() {
+        val seeds=(0..200).map { coverSeed(id(it)) }
+        for ((ground,group) in seeds.groupBy { it%coverInks.size }) {
+            val second=group.map(::coverSecondInk).toSet()
+            assertEquals(coverInks.size-1,second.size); assertFalse(coverInks[ground].line in second)
+        }
+    }
+    @Test fun foldedPagesVaryBetweenConsecutivePublicationsAndStayInsideTheCover() {
+        val folds=(0..100).map { coverFold(coverSeed(id(it))) }
+        assertEquals(5, folds.toSet().size); assertTrue(folds.all { it > .2f && it < .8f })
+        assertEquals(folds.first(), coverFold(coverSeed(id(0))))
     }
     @Test fun typographicInitialPreservesUnicodeAndSkipsLeadingWhitespace() {
         assertEquals("📚", coverInitial("📚 Original book")); assertEquals("É", coverInitial("  élan"))
@@ -108,6 +121,33 @@ class PublicationCoversTest {
             val sample=CoverPolicy.sample(w,h)
             assertTrue((w+sample-1)/sample<=192); assertTrue((h+sample-1)/sample<=288)
         }
+    }
+    @Test fun publicationsWithoutASlotGetTheirArtworkInOrderWhenOneLeavesTheScreen() = runTest {
+        val loaded = mutableListOf<PublicationId>()
+        val cache = PublicationCovers({ loaded += it; CoverArtwork(PublicationFormat.EPUB) }, StandardTestDispatcher(testScheduler))
+        // A maximized window: 28 visible covers for 24 slots.
+        val visible = List(28) { cache.acquire(id(it)) }; runCurrent()
+        assertEquals(24, loaded.size); assertNull(visible[24].state.value.format)
+        cache.release(visible[25]) // It leaves the screen while it still waits.
+        cache.release(visible[3]); runCurrent()
+        assertEquals(PublicationFormat.EPUB, visible[24].state.value.format, "The first one waiting takes the free slot")
+        assertNull(visible[26].state.value.format)
+        cache.invalidate(id(5)); runCurrent()
+        assertEquals(PublicationFormat.EPUB, visible[26].state.value.format, "A deleted publication frees its slot too")
+        assertSame(visible[26].state.value, cache.peek(id(26)))
+        assertEquals((0..24) + 26, loaded.map { it.localId.substringAfter('-').toInt() }); assertEquals(24, cache.retainedEntries())
+        (visible - visible[25] - visible[3]).forEach { cache.release(it) }; runCurrent()
+        assertEquals(24, cache.retainedEntries())
+        cache.close(); cache.awaitClosed(); assertEquals(0, cache.retainedEntries())
+    }
+    @Test fun twoTilesOfAWaitingPublicationShareItsPlaceAndItsLoad() = runTest {
+        var calls = 0
+        val cache = PublicationCovers({ calls++; CoverArtwork(PublicationFormat.EPUB) }, StandardTestDispatcher(testScheduler))
+        val pinned = List(24) { cache.acquire(id(it)) }; runCurrent()
+        val home = cache.acquire(id(24)); val details = cache.acquire(id(24))
+        cache.release(home); cache.release(pinned[0]); runCurrent()
+        assertEquals(25, calls); assertEquals(PublicationFormat.EPUB, details.state.value.format)
+        cache.release(details); cache.close(); cache.awaitClosed()
     }
     @Test fun duplicateLibraryAndHistoryLeasesLoadOnce() = runTest {
         var calls=0

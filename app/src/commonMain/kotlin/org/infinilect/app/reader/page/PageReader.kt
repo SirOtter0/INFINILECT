@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import org.infinilect.app.media.Raster
 import org.infinilect.app.media.rasterImageBitmap
 import org.infinilect.core.PageEntry
 
@@ -65,15 +66,16 @@ internal fun PageReader(reader: PageReaderController, saveFailed: Boolean, onBac
     publicationActions: (@Composable () -> Unit)? = null,
     notices: (@Composable () -> Unit)? = null,
     controlsDark: Boolean = !MaterialTheme.colors.isLight,
+    bitmapConverter: suspend (Raster) -> ImageBitmap = ::rasterImageBitmap,
 ) {
     val strings = LocalAppStrings.current
     val state by reader.state.collectAsState()
     val settingsFailed by reader.settingsSaveFailed.collectAsState()
     val readyFrames = state.frames.filterValues { it is PageFrame.Ready }
     val conversionFrames by rememberUpdatedState(readyFrames)
-    val presented by produceState<Map<Int, PageConversion<ImageBitmap>>>(emptyMap(), reader) {
+    val presented by produceState<Map<Int, PageConversion<ImageBitmap>>>(emptyMap(), reader, bitmapConverter) {
         convertPageFrames(snapshotFlow { conversionFrames.mapValues { (_, frame) -> (frame as PageFrame.Ready).stamp } },
-            { conversionFrames }, ::rasterImageBitmap) { value = it }
+            { conversionFrames }, bitmapConverter) { value = it }
     }
     // Never flash an obsolete frame during the coroutine/recomposition handover.
     val validConversions = presented.filter { (index, old) -> (readyFrames[index] as? PageFrame.Ready)?.stamp == old.stamp }
@@ -128,7 +130,7 @@ internal fun PageReader(reader: PageReaderController, saveFailed: Boolean, onBac
     }
 }
 
-internal val COMIC_BACKGROUND = Color(0xFF080C0C)
+internal val COMIC_BACKGROUND = Color.Black
 internal fun fitLabel(fit: PageFit) = when (fit) { PageFit.SCREEN -> "Fit screen"; PageFit.WIDTH -> "Fit width"; PageFit.HEIGHT -> "Fit height" }
 
 internal fun modeLabel(mode: PageReadingMode) = when (mode) {
@@ -136,6 +138,12 @@ internal fun modeLabel(mode: PageReadingMode) = when (mode) {
     PageReadingMode.PAGED_LTR -> "Left-to-right"
     PageReadingMode.VERTICAL -> "Vertical"
     PageReadingMode.WEBTOON -> "Webtoon"
+}
+
+/** What the canvas currently shows, for gestures that can outlive one page. */
+private class ShownSpread(var spread: PageSpread, var transform: PageTransform, var fit: PageSpreadFit, var viewport: Size, var panAtFit: Boolean) {
+    var zoom: Float get() = transform.zoom; set(value) { transform.zoom = value }
+    var pan: Offset get() = transform.pan; set(value) { transform.pan = value }
 }
 
 @Composable
@@ -189,6 +197,8 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
         val fit = fitPageSpread(current.indices.map { reader.document.pages[it].dimensions }, viewport,
             with(density) { PAGE_SPREAD_GUTTER_DP.dp.toPx() }, state.settings.fit)
         val panAtFit = fit.size.width > viewport.width + .5f || fit.size.height > viewport.height + .5f
+        val shown = remember { ShownSpread(current, transform, fit, viewport, panAtFit) }
+        SideEffect { shown.spread = current; shown.transform = transform; shown.fit = fit; shown.viewport = viewport; shown.panAtFit = panAtFit }
         // A resized canvas retires callbacks from the previous spatial presentation.
         DisposableEffect(reader, width, maxHeight) { transform.reset(); reader.presentationChanged(); onDispose {} }
         Box(Modifier.fillMaxSize().pointerInput(reader, transform, width, maxHeight, fit, scrub != null) {
@@ -215,12 +225,22 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                 CustomAccessibilityAction(strings[UiText.UI_ZOOM_OR_RESET]) { reader.cancelTransition();transform.resetTap()
                     val next=comicDoubleTapZoom(zoom,pan,Offset(viewport.width/2,viewport.height/2),fit.size,viewport)
                     zoom=next.zoom;pan=next.pan;true })
-        }.pointerInput(reader, transform, width, maxHeight, fit, scrub != null) {
+        }.pointerInput(reader, state.settings, width, maxHeight, scrub != null) {
+          // Not keyed by page: a restart when the turn settles would drop a tap whose finger
+          // is still down. These names follow the page that is shown while the gesture runs.
+          val current by shown::spread
+          val transform by shown::transform
+          val fit by shown::fit
+          val viewport by shown::viewport
+          val panAtFit by shown::panAtFit
+          var zoom by shown::zoom
+          var pan by shown::pan
           coroutineScope {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 if (scrub != null) return@awaitEachGesture
                 transform.tapJob?.cancel()
+                val pageAtDown = reader.state.value.position.index
                 var releasedAt = down.uptimeMillis
                 val velocity = VelocityTracker().also { it.addPosition(down.uptimeMillis, down.position) }
                 var horizontal = 0f
@@ -255,6 +275,11 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                     }
                     if (event.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) moved = true
                     if(moved) {transform.tapJob?.cancel();transform.doubleTap.clear()}
+                    if (reader.state.value.position.index != pageAtDown) {
+                        // Only a tap survives a page change; a drag or pinch belonged to the old page.
+                        dragTicket?.let { reader.returnTransition(it) }; dragTicket = null
+                        continue
+                    }
                     val factor = event.calculateZoom()
                     val delta = event.calculatePan()
                     if (multiplePointers) {
@@ -309,10 +334,13 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                     val action = pageTapAction(fraction, reader.state.value.settings.mode)
                     if(transform.tapAnchor!=current.anchor)transform.doubleTap.clear()
                     transform.tapAnchor=current.anchor
-                    val second = transform.doubleTap.matches(down.position,down.uptimeMillis,viewConfiguration.doubleTapMinTimeMillis,
+                    // A finished turn may not be composed yet; its new page always starts at fit.
+                    val composed = current.anchor == reader.state.value.position.index
+                    val tapZoom = if (composed) zoom else 1f
+                    val second = composed && transform.doubleTap.matches(down.position,down.uptimeMillis,viewConfiguration.doubleTapMinTimeMillis,
                         viewConfiguration.doubleTapTimeoutMillis,viewConfiguration.touchSlop*2)
                     val artwork = sourceStamp != null && comicArtworkContains(down.position,fit.size,viewport,zoom,pan)
-                    val zoomIntent = artwork && (second || comicZoomTapIntent(action,zoom,releasedAt-down.uptimeMillis))
+                    val zoomIntent = artwork && (second || comicZoomTapIntent(action,tapZoom,releasedAt-down.uptimeMillis))
                     if (zoomIntent || action == PageTapAction.CONTROLS) {
                         val double = transform.doubleTap.tap(down.position,down.uptimeMillis,releasedAt,viewConfiguration.doubleTapMinTimeMillis,
                             viewConfiguration.doubleTapTimeoutMillis,viewConfiguration.touchSlop*2)
@@ -328,7 +356,7 @@ internal fun PagedCanvas(reader: PageReaderController, state: PageReaderState, b
                             while(elapsed < viewConfiguration.doubleTapTimeoutMillis*1_000_000)elapsed=withFrameNanos { it }-start
                             transform.doubleTap.clear();reader.toggleControls()
                         }
-                    } else if(action != null && zoom == 1f) {
+                    } else if(action != null && tapZoom == 1f) {
                         transform.resetTap();reader.tap(fraction);reader.hideControls()
                     }
                 }
@@ -415,7 +443,7 @@ internal fun ContinuousPages(reader: PageReaderController, state: PageReaderStat
                 else reader.visible(state.ticket, list.layoutInfo.visibleItemsInfo.take(PagePolicy.RETAINED).map { it.index })
             }
         }
-        LazyColumn(Modifier.fillMaxSize().pointerInput(reader) {
+        DesktopScrollbar(list) { bounds -> LazyColumn(bounds.fillMaxSize().pointerInput(reader) {
             detectTapGestures { if (size.width > 0) reader.tap(it.x / size.width) }
         }.semantics { onClick(label = strings[UiText.UI_TOGGLE_READER_CONTROLS]) { reader.toggleControls(); true } }, state = list, userScrollEnabled = restored,
             verticalArrangement = Arrangement.spacedBy(if (state.settings.mode == PageReadingMode.WEBTOON) 0.dp else 8.dp)) {
@@ -428,7 +456,7 @@ internal fun ContinuousPages(reader: PageReaderController, state: PageReaderStat
                     }
                 }
             }
-        }
+        } }
     }
 }
 

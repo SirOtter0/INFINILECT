@@ -64,6 +64,18 @@ class SqlCollectionsStoreTest {
         val store=store();value(store.history.recordOpened(snapshot(),5));value(store.history.recordOpened(snapshot(title="Old"),1))
         assertEquals(5L,value(store.history.listRecent()).single().lastOpenedAtEpochMillis);assertEquals("Title",value(store.history.listRecent()).single().publication.title);store.close()
     }
+    @Test fun historyPageKeepsMetadataOrderedAndSeparateAcrossSources() = runTest {
+        val store = store()
+        val a = snapshot(id, authors = listOf("Z", "A", "A")).copy(languages = listOf("ca", "es"))
+        val b = snapshot(id.copy(sourceId = SourceId("other")), authors = emptyList()).copy(languages = listOf("en"))
+        val third = snapshot(id.copy(localId = "older"))
+        value(store.history.recordOpened(third, 1))
+        value(store.history.recordOpened(b, 5))
+        value(store.history.recordOpened(a, 5))
+        assertEquals(listOf(a, b), value(store.history.listRecent(2)).map { it.publication })
+        assertEquals(listOf(a), value(store.history.listRecent(1)).map { it.publication })
+        store.close()
+    }
     @Test fun historyLimitIsValidatedAndBounded()=runTest {
         val store=store();repeat(4){value(store.history.recordOpened(snapshot(id.copy(localId="$it")),it.toLong()))}
         assertEquals(2,value(store.history.listRecent(2)).size)

@@ -228,7 +228,7 @@ internal class GitHubUpdates(
                 if(envelope.size.toLong()!=asset.size) updateError(UpdateFailure.INTEGRITY)
                 val manifest=verifyUpdateManifest(envelope,trust,release,installed,if(release.prerelease) UpdateChannel.BETA else UpdateChannel.STABLE,clock())
                 val apk=release.assets.single {it.name==manifest.asset}
-                if(Files.getFileStore(p).usableSpace<manifest.bytes+4*1_048_576) updateError(UpdateFailure.STORAGE)
+                if(p.toFile().usableSpace<manifest.bytes+4*1_048_576) updateError(UpdateFailure.STORAGE)
                 val digest=MessageDigest.getInstance("SHA-256");var count=0L;var last=0L
                 Files.newOutputStream(part,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE,NOFOLLOW_LINKS).use {out ->
                     receive(apk.url,manifest.bytes,true) {buffer,n ->

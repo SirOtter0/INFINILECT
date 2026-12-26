@@ -15,10 +15,13 @@ import org.infinilect.app.collections.*
 import org.infinilect.core.*
 import kotlin.test.*
 import java.nio.file.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 /** Synthetic original catalog metadata in real shared Compose, never live provider artwork. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class DiscoveryInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private class Fixture(val test: TestScope, width: Int, height: Int, dark: Boolean=false, fontScale: Float=1f) : AutoCloseable {
         val source=CatalogFixture(SourceId("internet-archive"));val gutenberg=CatalogFixture(SourceId("gutenberg"))
         val data=FakeCollections()
@@ -31,7 +34,7 @@ class DiscoveryInterfaceTest {
             collections=ApplicationCollections(data.library,data.history,StandardTestDispatcher(test.testScheduler)),appearance=appearance,
             sessionDispatcher=StandardTestDispatcher(test.testScheduler)) {}
         val app=owner.applicationSession()
-        val scene=ImageComposeScene(width,height,Density(1f,fontScale))
+        val scene=ImageComposeScene(width,height,Density(1f,fontScale),coroutineContext=StandardTestDispatcher(test.testScheduler))
         var back: (() -> Unit)?=null
         init {
             source.respond={request,token->

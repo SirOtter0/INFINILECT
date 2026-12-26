@@ -15,11 +15,14 @@ import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import kotlin.test.*
+import org.junit.Rule
+import org.infinilect.app.UiThread
 
 /** Real pager/input/Compose animation with virtual coroutine and render clocks.
  * Supplied tiny artwork isolates conversion readiness from gesture timing. No sleeps. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class PageConsecutiveGestureLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private class Fixture(val scope: TestScope, private val layout: PageLayout = PageLayout.DOUBLE,
         private val mode: PageReadingMode = PageReadingMode.PAGED_LTR) : AutoCloseable {
         val doc = TestPageDocument(8)

@@ -13,10 +13,12 @@ import kotlinx.coroutines.test.*
 import org.infinilect.app.reader.epub.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real reader UI + deterministic engine; headless Desktop, never device/native acceptance. */
 @OptIn(ExperimentalCoroutinesApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 class EpubTranslationInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private val path = EpubEntryPath("OPS/chapter.xhtml")
     private val id = PublicationId(SourceId("fixture"), "translation-ui")
     private inner class Document : EpubDocument {
@@ -79,6 +81,22 @@ class EpubTranslationInterfaceTest {
             reader.translation.dismissSelection(); pump(scene)
             assertFalse(visible(scene, "Copy translation")); assertEquals(locator, assertIs<EpubReaderState.Ready>(reader.state.value).initialPosition)
             assertEquals(1, parser.calls)
+        } finally { scene.close(); reader.close(); service.close() }
+    }
+    @Test fun altGrDoesNotTranslateTheSelectionButAltStillDoes() = runTest {
+        val service = EpubTranslationService(Engine()).also { it.defaultLanguage.value = "es" }
+        val reader = EpubReaderController(Document(), ReadingProgressId(id, "book", PublicationFormat.EPUB), backgroundScope, Parser(withImage = true), translationService = service)
+        val selection = SelectionState()
+        val scene = ImageComposeScene(400, 700, Density(1f), coroutineContext = StandardTestDispatcher(testScheduler))
+        try {
+            reader.initialize(null)
+            scene.setContent { EpubReader(reader, false, {}, "Back", selectionState = selection, applicationDark = false) }
+            pump(scene); selection.select(TextRange(0, "Hello 🌍".length)); pump(scene)
+            scene.pressKey(androidx.compose.ui.input.key.Key.T, altGr = true); pump(scene)
+            assertNull(reader.translation.state.value.selection)
+            assertEquals("Hello 🌍", selection.selectedTexts.single().text)
+            scene.pressKey(androidx.compose.ui.input.key.Key.T, alt = true); pump(scene)
+            assertEquals("Hello 🌍", reader.translation.state.value.selection)
         } finally { scene.close(); reader.close(); service.close() }
     }
     @Test fun translatedModeReplacesTextInsideReaderAndOriginalRestoresWithoutReparse() = runTest {

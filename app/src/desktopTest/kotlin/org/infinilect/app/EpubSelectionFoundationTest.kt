@@ -13,10 +13,12 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontStyle
 import kotlin.test.*
+import org.junit.Rule
 
 /** Public Compose API feasibility checks, not a translator or a reader integration claim. */
 @OptIn(ExperimentalComposeUiApi::class)
 class EpubSelectionFoundationTest {
+    @get:Rule val uiThread = UiThread()
     private fun ImageComposeScene.layout(frame: Long) {
         repeat(4) { render((frame + it) * 16_666_667L).close() }
     }

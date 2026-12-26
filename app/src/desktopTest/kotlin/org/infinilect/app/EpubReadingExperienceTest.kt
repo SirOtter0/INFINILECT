@@ -18,10 +18,12 @@ import org.infinilect.app.reader.epub.*
 import org.infinilect.core.*
 import java.awt.event.KeyEvent as AwtKeyEvent
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real shared Compose UI, semantics and touch/keyboard traces; virtual time only. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class EpubReadingExperienceTest {
+    @get:Rule val uiThread = UiThread()
     private val publication = PublicationId(SourceId("original"), "reading-experience")
     private val path = EpubEntryPath("OPS/chapter.xhtml")
     private val second = EpubEntryPath("OPS/garden.xhtml")
@@ -89,7 +91,7 @@ class EpubReadingExperienceTest {
             reader.initialize(savedProgress)
             scene.setContent {
                 CompositionLocalProvider(LocalDensity provides density) {
-                    if (mounted) EpubReader(reader,false,{ exits++ },"Back to Library",backHandler={enabled,callback->
+                    if (mounted) EpubReader(reader,false,{ exits++ },"Back to Library",applicationDark=false,backHandler={enabled,callback->
                         DisposableEffect(enabled,callback) { platformBack=if(enabled)callback else null; onDispose {} }
                     }, appearanceChanged={ appearance=it })
                 }
@@ -395,7 +397,7 @@ class EpubReadingExperienceTest {
             f.parser.gatedIndex=256; f.parser.blockGate=CompletableDeferred()
             f.key(AwtKeyEvent.VK_PAGE_DOWN); f.jump(255); val before=f.firstPassage(); val calls=f.parser.calls
             f.reader.flush(); runCurrent(); val saved=f.progressStore.value
-            assertEquals(247,assertIs<ReadingLocator.Epub>(assertNotNull(saved).locator).elementPath.last())
+            assertEquals(before.first, passage(assertIs<ReadingLocator.Epub>(assertNotNull(saved).locator).elementPath.last()))
             // The first boundary tap promotes the pending lookahead; subsequent taps
             // must neither restart it nor commit the still-unpresented destination.
             f.tap(690f); assertTrue(f.reader.loading.value)
@@ -414,7 +416,7 @@ class EpubReadingExperienceTest {
             f.start(showControls=false); f.parser.gatedIndex=256; f.parser.blockGate=CompletableDeferred()
             f.key(AwtKeyEvent.VK_PAGE_DOWN); f.jump(255); val before=f.firstPassage(); val calls=f.parser.calls
             f.reader.flush(); runCurrent(); val saved=assertNotNull(f.progressStore.value)
-            assertEquals(247,assertIs<ReadingLocator.Epub>(saved.locator).elementPath.last())
+            assertEquals(before.first, passage(assertIs<ReadingLocator.Epub>(saved.locator).elementPath.last()))
             f.parser.blockGate!!.complete(Unit); f.pump(); repeat(8) { f.advance(16) }
             assertEquals(before,f.firstPassage()); assertEquals(128,f.ready().chapter.startBlock)
             f.reader.flush(); runCurrent(); assertEquals(saved,f.progressStore.value); assertEquals(calls,f.parser.calls)

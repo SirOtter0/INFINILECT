@@ -25,6 +25,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import org.infinilect.app.Destination
 import org.infinilect.app.ui.DestinationIcon
 import kotlinx.coroutines.*
@@ -67,9 +71,13 @@ private fun ComicGlyph(glyph: Glyph, reverse: Boolean = false) {
 @Composable
 internal fun ComicAction(label: String, enabled: Boolean = true, onClick: () -> Unit, icon: @Composable () -> Unit) {
     val position = remember { object : PopupPositionProvider {
-        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
-            IntOffset((anchorBounds.center.x-popupContentSize.width/2).coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0)),
-                (anchorBounds.top-popupContentSize.height-8).coerceIn(0,(windowSize.height-popupContentSize.height).coerceAtLeast(0)))
+        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+            // The label must not cover its button, or it swallows the click: use the space below in the top bar.
+            val above = anchorBounds.top-popupContentSize.height-8
+            val y = if(above>=0) above else anchorBounds.bottom+8
+            return IntOffset((anchorBounds.center.x-popupContentSize.width/2).coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0)),
+                y.coerceIn(0,(windowSize.height-popupContentSize.height).coerceAtLeast(0)))
+        }
     } }
     BasicTooltipBox(positionProvider=position, state=rememberBasicTooltipState(), focusable=false,
         tooltip={Surface(shape=MaterialTheme.shapes.small){Text(label,Modifier.padding(8.dp))}}) {
@@ -103,7 +111,8 @@ internal fun ComicSheetHost(reader: PageReaderController, state: PageReaderState
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height=maxHeight*.9f
         ModalBottomSheetLayout(sheetState=sheet, sheetShape=RoundedCornerShape(topStart=24.dp,topEnd=24.dp),
-            sheetBackgroundColor=MaterialTheme.colors.surface, sheetContentColor=MaterialTheme.colors.onSurface,
+            // The default scrim uses the text colour, which lightens the page in a dark theme.
+            scrimColor=Color.Black.copy(alpha=.5f), sheetElevation=0.dp, sheetBackgroundColor=MaterialTheme.colors.surface, sheetContentColor=MaterialTheme.colors.onSurface,
             modifier=Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 if(e.type==KeyEventType.KeyDown && open && e.key in listOf(Key.Escape,Key.F10)) {
                     dismiss();if(e.key==Key.F10)reader.hideControls();true
@@ -128,18 +137,18 @@ internal fun ComicSheetHost(reader: PageReaderController, state: PageReaderState
                         ComicPanel.entries.forEach { PanelAction(it,::show) }
                     }
                     Divider()
-                    Column(Modifier.weight(1f).widthIn(max=720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp)) {
+                    val scroll=rememberScrollState()
+                    DesktopScrollbar(scroll,Modifier.weight(1f),maxWidth=720.dp,centered=true) {bounds -> Column(bounds.fillMaxSize().verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp)) {
                         when(panel) {
                             ComicPanel.READING -> {
-                                PageReadingMode.entries.forEach {mode->Option(strings.status(modeLabel(mode)),state.settings.mode==mode) {reader.mode(mode);dismiss()} }
+                                OptionRow {PageReadingMode.entries.forEach {mode->OptionChip(strings.status(modeLabel(mode)),state.settings.mode==mode) {reader.mode(mode);dismiss()} }}
                                 if(pagedMode(state.settings.mode)) {
-                                    Divider(Modifier.padding(vertical=8.dp))
-                                    Text(strings[UiText.UI_PAGE_LAYOUT],style=MaterialTheme.typography.subtitle2)
-                                    PageLayout.entries.forEach { layout->Option(if(layout==PageLayout.SINGLE)strings[UiText.UI_SINGLE_PAGE]else strings[UiText.UI_DOUBLE_PAGE],state.settings.layout==layout){reader.layout(layout);dismiss()} }
+                                    Text(strings[UiText.UI_PAGE_LAYOUT],Modifier.padding(top=8.dp),style=MaterialTheme.typography.subtitle2)
+                                    OptionRow {PageLayout.entries.forEach { layout->OptionChip(if(layout==PageLayout.SINGLE)strings[UiText.UI_SINGLE_PAGE]else strings[UiText.UI_DOUBLE_PAGE],state.settings.layout==layout){reader.layout(layout);dismiss()} }}
                                 }
                             }
                             ComicPanel.PRESENTATION -> if(pagedMode(state.settings.mode)) {
-                                PageFit.entries.forEach {fit->Option(strings.status(fitLabel(fit)),state.settings.fit==fit){reader.fit(fit);dismiss()} }
+                                OptionRow {PageFit.entries.forEach {fit->OptionChip(strings.status(fitLabel(fit)),state.settings.fit==fit){reader.fit(fit);dismiss()} }}
                                 Divider(Modifier.padding(vertical=8.dp))
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                                     ComicAction(strings[UiText.UI_ZOOM_OUT],onClick={reader.cancelTransition();transform.resetTap();transform.zoom=(transform.zoom-.5f).coerceAtLeast(1f);transform.pan=Offset.Zero;dismiss()}){ComicGlyph(Glyph.ZOOM_OUT)}
@@ -151,17 +160,24 @@ internal fun ComicSheetHost(reader: PageReaderController, state: PageReaderState
                                 publicationActions?.invoke();notices?.invoke()
                             }
                         }
-                    }
+                    } }
                   }
                 }
             }) { content(::show,open) }
     }
 }
 
+/** Short choices side by side, so that every mode and layout fits the half-open sheet. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Option(label:String,chosen:Boolean,action:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.RadioButton,onClick=action).semantics(mergeDescendants=true){selected=chosen},verticalAlignment=Alignment.CenterVertically) {
-        RadioButton(chosen,onClick=null);Text(label,Modifier.weight(1f).padding(start=8.dp,top=8.dp,bottom=8.dp))
+private fun OptionRow(content:@Composable ()->Unit) = FlowRow(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {content()}
+
+@Composable
+private fun OptionChip(label:String,chosen:Boolean,action:()->Unit) {
+    val ground=if(chosen)MaterialTheme.colors.primary else MaterialTheme.colors.onSurface.copy(alpha=.08f)
+    Box(Modifier.heightIn(min=48.dp).clip(CircleShape).clickable(role=Role.RadioButton,onClick=action).semantics(mergeDescendants=true){selected=chosen},contentAlignment=Alignment.Center) {
+        Text(label,Modifier.padding(vertical=4.dp).background(ground,CircleShape).padding(horizontal=16.dp,vertical=10.dp),
+            style=MaterialTheme.typography.body2,color=if(chosen)MaterialTheme.colors.onPrimary else MaterialTheme.colors.onSurface)
     }
 }
 
@@ -180,7 +196,7 @@ internal fun BoxScope.ComicChrome(reader:PageReaderController,state:PageReaderSt
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     ComicAction(backLabel,onClick=onBack){ComicGlyph(Glyph.BACK)}
                     Column(Modifier.weight(1f).padding(end=12.dp).semantics { if(tiny)contentDescription=reader.document.title }) {
-                        if(!tiny)Text(reader.document.title,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        if(!tiny)Text(reader.document.title,style=MaterialTheme.typography.subtitle1,maxLines=1,overflow=TextOverflow.Ellipsis)
                         if(compact)Text(counter,style=MaterialTheme.typography.caption)
                     }
                 }

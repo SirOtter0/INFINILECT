@@ -347,9 +347,15 @@ private fun cleanupStale(root: Path) {
             val lock = entry.resolve(".owner.lock")
             if (!Files.isRegularFile(lock, LinkOption.NOFOLLOW_LINKS)) continue
             try {
-                RandomAccessFile(lock.toFile(), "rw").use { handle ->
-                    val held = handle.channel.tryLock() ?: return@use
+                val acquired = RandomAccessFile(lock.toFile(), "rw").use { handle ->
+                    val held = handle.channel.tryLock() ?: return@use false
                     try { deleteSession(entry) } finally { held.release() }
+                    true
+                }
+                if (acquired) {
+                    // Windows keeps the lock file open until the channel closes.
+                    Files.deleteIfExists(lock)
+                    Files.deleteIfExists(entry)
                 }
             } catch (_: Exception) {} // Active overlapping owner / unavailable lock: leave untouched.
         }

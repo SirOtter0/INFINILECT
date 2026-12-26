@@ -16,9 +16,11 @@ import org.infinilect.app.updates.*
 import org.jetbrains.compose.resources.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 @OptIn(ExperimentalComposeUiApi::class,InternalComposeUiApi::class,ExperimentalCoroutinesApi::class)
 class UpdateInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private class Backend : UpdateBackend {
         override val installed=InstalledUpdateBuild("0.0.1-SNAPSHOT",1,true,35)
         override val trustedInstallationConfigured=false

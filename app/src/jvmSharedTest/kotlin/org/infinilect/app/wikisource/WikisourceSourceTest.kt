@@ -36,7 +36,7 @@ class WikisourceSourceTest {
         val engine=MockEngine {request ->
             requests.incrementAndGet()
             assertEquals(URLProtocol.HTTPS,request.url.protocol)
-            assertEquals("INFINILECT/0.0.1-SNAPSHOT (+https://github.com/SirOtter0/INFINILECT/issues)",request.headers[HttpHeaders.UserAgent])
+            assertEquals("INFINILECT/0.1.0 (+https://github.com/SirOtter0/INFINILECT/issues)",request.headers[HttpHeaders.UserAgent])
             when(request.url.host) {
                 "ws-export.wmcloud.org" -> {
                     exports.incrementAndGet();assertEquals("epub-3",request.url.parameters["format"]);assertEquals(edition.language,request.url.parameters["lang"])

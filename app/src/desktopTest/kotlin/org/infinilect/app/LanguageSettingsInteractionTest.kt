@@ -17,10 +17,12 @@ import org.infinilect.app.ui.*
 import java.util.Locale
 import java.io.IOException
 import kotlin.test.*
+import org.junit.Rule
 
 /** Packaged Android assets are additionally checked by verifyDebugLanguageResources. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LanguageSettingsInteractionTest {
+    @get:Rule val uiThread = UiThread()
     private fun walk(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::walk)
     private fun nodes(scene: ImageComposeScene) = scene.semanticsOwners.flatMap { walk(it.unmergedRootSemanticsNode) }
     private fun TestScope.pump(scene: ImageComposeScene) {

@@ -406,15 +406,21 @@ private fun cleanupStale(base: Path) {
             val lock = item.resolve(".owner.lock")
             if (!Files.isRegularFile(lock, LinkOption.NOFOLLOW_LINKS)) continue
             try {
-                RandomAccessFile(lock.toFile(), "rw").use {
+                val acquired = RandomAccessFile(lock.toFile(), "rw").use {
                     handle ->
-                    val held = handle.channel.tryLock() ?: return@use
+                    val held = handle.channel.tryLock() ?: return@use false
                     try {
                         deleteSession(item)
                     }
                     finally {
                         held.release()
                     }
+                    true
+                }
+                if (acquired) {
+                    // Windows keeps the lock file open until the channel closes.
+                    Files.deleteIfExists(lock)
+                    Files.deleteIfExists(item)
                 }
             }
             catch (_: Exception) {

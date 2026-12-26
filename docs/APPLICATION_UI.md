@@ -27,24 +27,50 @@ and recommendation backends belong to PR #29.
 
 ## Shared visual language
 
-`app.ui` supplies two restrained, high-contrast palettes, Material typography,
-8/16/24 dp spacing, rounded surfaces, labeled navigation, publication cards,
-feedback cards and metadata/settings presentation. Standard buttons retain
+The interface is a neutral wall for covers; the [design plan](COVER_FIRST_DESIGN.md)
+gives the reasons and the named colours. The publication in hand lights a full-width
+`CoverStage` on Home and in details. `coverLight` averages the thumbnail that is already
+in memory into 6×9 cells, off the UI thread and without a new decode, request or cache
+entry, and limits their luminance so that white text keeps at least 4.5:1 over any
+artwork. Magenta marks actions and selection. Yellow means only "you are here"; the
+percentage is always also text or accessible state.
+
+Titles, headings and the wordmark use the bundled Sofia Sans Condensed ExtraBold.
+Controls, metadata and body text keep the platform typeface, which also covers scripts
+Sofia lacks. Ibarra Real Nova only letters the covers generated for books. Both fonts are
+local resources, never downloads.
+
+`app.ui` supplies two restrained, high-contrast palettes,
+8/16/24 dp spacing, labeled navigation, covers with captions, feedback cards and plain
+metadata/settings sections. Standard buttons retain
 keyboard activation and at least 48 dp targets. Navigation combines original outline icons with concise accessible labels. There are no new dependencies,
 network fonts, cover downloads or custom rendering systems. The bounded local thumbnail cache is described below.
 
 Below 840 dp window width, destinations use bottom navigation. Wider windows use
-a 176 dp labeled side rail. Content is centered within a 1120 dp maximum width;
+a slim 96 dp labeled side rail that grows with the font scale. Home, Library and Search
+use the whole remaining width; History and Settings are left aligned within 880 dp.
 Library uses adaptive portrait-cover columns; History remains a compact single-column list. Font scaling and short windows
 keep content scrollable. Search retains its independently bounded header and lazy
 result viewport; import feedback can use at most half the available content height.
-Alt+1/2/3/4/5 select Home/Library/History/Search/Settings on Desktop; Tab/Enter activate
-normal controls and Escape dismisses details. Android Back dismisses the platform
+Alt+1/2/3/4/5 select Home/Library/History/Search/Settings on Desktop, also after the
+focused control leaves the screen; AltGr and Ctrl+Alt write their character instead, and the
+digit of a shortcut is never typed in a field. Tab/Enter activate normal controls and Escape
+dismisses details. Android Back dismisses the platform
 dialog first, cancels an active import, returns from a reader to its origin, or
 returns a secondary destination to Home. Root Back retains system exit behavior.
 
+On Desktop every vertically scrolling screen, panel and reader uses the same
+`DesktopScrollbar`. It appears while something scrolls or while the mouse is within
+32 dp of the right edge, can be dragged, hides about a second later and never shows when
+everything fits. Pressing its 12 dp takes the bar and never turns the page; the rest of the
+right side still does. Compose Desktop reports touch screens as a mouse, so they do the same.
+In an EPUB it covers the whole chapter, including the part that is not loaded yet.
+Android composes only the content.
+
 Search query/results/source remain session-owned. Library/History grid positions
-are separately remembered/saveable across navigation and reader return. Details use held metadata plus a bounded, read-only refresh of optional local EPUB descriptions and one saved-progress summary. Opening still resolves current source-owned metadata/resources through the existing validation path.
+are separately remembered/saveable across navigation and reader return. Changing the number
+of Library columns, as maximizing and restoring the window does, returns to the place that was
+last scrolled to. Details use held metadata plus a bounded, read-only refresh of optional local EPUB descriptions and one saved-progress summary. Opening still resolves current source-owned metadata/resources through the existing validation path.
 
 ## Honest metadata and progress
 
@@ -95,7 +121,7 @@ Supplementary OPF inspection of the five user-supplied books found a description
 only in Analects; the other four legitimately have no `dc:description`. Books are
 not redistributed or committed.
 
-Details uses a full-width page below **600 dp**, otherwise a centered **600 dp**
+Details uses a full-width page below **600 dp**, otherwise a centered **720 dp**
 maximum dialog. The Close control stays fixed; all content/actions/rights notices
 scroll within safe viewport insets. Long titles/authors wrap. A **600-unit excerpt**
 and Read more/Show less preserve paragraph breaks and Unicode. No synopsis means
@@ -105,19 +131,28 @@ reader open/resume path. Back/Escape dismisses without acquiring bytes or saving
 progress. Cover artwork has no invented action.
 
 Home now uses 8 dp vertical edge padding, 4 dp greeting/subtitle spacing, 16 dp
-section spacing and two-line titles on fixed 144×216 dp carousel covers. Existing
-fit artwork, gradient contrast, subtle progress and shared thumbnail leases remain.
-The toolbar uses a labeled 48 dp document/import icon, standard focus/keyboard
-activation and a Desktop hover tooltip. Branding still requires an official logo;
-the repository's launcher vector explicitly identifies itself as provisional.
+section spacing and two-line captions below fixed 144×216 dp carousel covers. Existing
+fit artwork, subtle progress and shared thumbnail leases remain. The import control is a
+page with a turned corner and a plus sign: with its text in wide windows, and as a 48 dp
+icon with a hover tooltip otherwise. Focus and keyboard activation are the standard ones.
+The v0.1.0 launcher and Desktop window keep the open-book identity shared with Android.
 
 ### Covers and contextual actions
 
+A publication without artwork gets a cover printed in two inks, with its title and author
+lettered on it: halftone dots for comics, engraved lines for books and documents. The
+ground (four), second ink (three for each ground) and focus derive from its identity. That lettering is artwork: it
+has a fixed size and is silent for accessibility, because the tile always carries the
+real, scalable title. On Home the most recent publication leads the stage with a larger
+cover, title, author, position and progress; the rest remain 144×216 dp covers. Favourite,
+completed and offline badges sit at the lower corners, and only selection uses the upper
+one, so a completed publication cannot be mistaken for a selected one.
+
 Library uses two columns at ordinary phone widths (320–559 dp), one below 320 dp,
-and a growing column count above that, within the existing 1120 dp content cap.
+and a growing column count above that, across the available width.
 Portrait tiles are 2:3; artwork uses aspect-preserving **Fit**, without cropping or
-stretching. Titles sit on a dark bottom gradient. Unknown progress stays absent.
-History uses compact rows with 48×72 dp thumbnails, available title/author, and
+stretching. Titles sit below the artwork. Unknown progress stays absent.
+History uses compact rows with 64×96 dp thumbnails, available title/author, and
 known semantic page/progress information. A saved page locator displays its actual
 1-based page index without inventing a total. EPUB locators have no stored chapter
 label/ordinal, so element/window paths never become fabricated chapter/page numbers.
@@ -188,22 +223,27 @@ or unsupported images safely use the fallback, rather than relaxing reader limit
 
 ### Thumbnail ownership and budgets
 
-One application-owned LRU is shared by Home, Library, History and details. It has **24 slots**,
+One application-owned LRU is shared by Home, Library, History and details. It has **24 slots
+on Android and 96 on Desktop**, where a maximized window shows far more covers,
 including negative, pending and visible/pinned entries. Leases share the same
 bitmap; no bitmap is copied for a second screen. If every slot is pinned, extra
-visible items use the typographic fallback until revisited. Old unleased slots are
+visible items use the typographic fallback and wait, without artwork, for the first slot that
+becomes free. Old unleased slots are
 evicted and their artwork flows cleared; revisiting recent positive/negative results
 avoids archive parsing. Expired leases cannot pin evicted bitmap references.
 
-One load/decode/conversion job runs at a time, with at most 24 bounded entries
-awaiting work and a 10-second load timeout. Leaving the viewport cancels unused
+One load/decode/conversion job runs at a time, with at most one bounded entry
+per slot awaiting work and a 10-second load timeout. Leaving the viewport cancels unused
 work; identity checks discard invalidated/obsolete results. App close cancels and
 joins work, clears artwork references before releasing the private import owner.
 Local SHA-based identities naturally separate changed payloads/publications.
 
-Native decoding uses power-of-two source subsampling before pixel materialization,
-within **192×288 / 55,296 pixels per thumbnail**. Maximum cache-held RGBA artwork is
-**5,308,416 bytes (~5.06 MiB)**. This is retained bitmap payload, not total process
+Android decoding uses power-of-two source subsampling before pixel materialization.
+Desktop decodes the source once, already bounded to 1,048,576 pixels, and averages it, so
+that fine line art and lettering stay legible; portrait artwork uses the whole budget (an
+800×1200 cover becomes 192×288 instead of 100×150). That transient source is released
+before the next job. Both stay within **192×288 / 55,296 pixels per thumbnail**. Maximum cache-held RGBA artwork is
+**5,308,416 bytes (~5.06 MiB)** on Android and **21,233,664 bytes (20.25 MiB)** on Desktop. This is retained bitmap payload, not total process
 heap/native memory: the one in-flight job also owns ≤2 MiB encoded image bytes,
 small bounded ZIP/OPF metadata, a transient raster and conversion/native buffers.
 Existing ZIP metadata (≤512 entries), XML (≤1 MiB) and import (≤32 MiB streamed hash)
@@ -237,7 +277,8 @@ do not become a new durable position owner.
 
 Home has a vertically scrolling greeting, **Continue reading** from actual History
 and saved progress, and **Recently added** from real Library insertion timestamps.
-Each section shows at most eight distinct full publication identities. Covers use
+Each section shows at most eight distinct full publication identities. Works opened
+without a saved position never take one of the Continue reading places. Covers use
 the existing shared pipeline; Continue opens/resumes directly, Recently added opens
 details. Links lead to full History/Library. No fake dates, EPUB pages, genres or
 recommendations are generated. Empty Home explains local import and provides an
@@ -284,9 +325,9 @@ leave Library, History, reader preferences and semantic reading positions untouc
 
 Android draws the current opaque application background behind transparent system
 bars before consuming safe drawing/IME insets. Icon contrast follows the resolved
-appearance. EPUB's existing reader override takes precedence and clears on exit;
-the other readers retain their original light surface/override. System follows
-OS appearance; explicit Light/Dark affect only application screens. Navigation-bar
+appearance. EPUB's existing reader override takes precedence and clears on exit; comic
+controls, plain text and PDF follow the application appearance. Comic pages always lie on
+black, and a PDF page keeps its own white. System follows OS appearance. Navigation-bar
 contrast enforcement is disabled on API 29+ because the opaque backdrop supplies
 contrast. OEM behavior, gesture and three-button navigation require physical tests.
 

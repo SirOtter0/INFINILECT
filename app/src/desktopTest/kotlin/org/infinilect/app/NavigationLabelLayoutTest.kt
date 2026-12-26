@@ -14,9 +14,11 @@ import org.jetbrains.compose.resources.*
 import org.infinilect.app.ui.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 @OptIn(ExperimentalComposeUiApi::class,ExperimentalCoroutinesApi::class)
 class NavigationLabelLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private fun tables()=runBlocking {
         deviceInterfaceLanguage();val old=Locale.getDefault()
         try {interfaceLanguages.associateWith{applyInterfaceLanguage(it);loadInterfaceStrings(getSystemResourceEnvironment())}}

@@ -55,11 +55,30 @@ internal class OfflineFixtureSource : PublicationSource,OfflineDownloadProvider 
         }
     }
 }
+internal inline fun <T> timedOfflineStage(stage: String, action: () -> T): T {
+    val start = System.nanoTime()
+    try { return action() } finally {
+        println("Offline $stage on ${Thread.currentThread().name}: ${(System.nanoTime() - start) / 1_000_000.0} ms")
+    }
+}
+
+private fun measuredDesktopEngine(): PdfEngine {
+    val engine = platformPdfEngine()
+    return PdfEngine { path ->
+        val document = timedOfflineStage("PDFBox open") { engine.open(path) }
+        object : PdfEngineDocument by document {
+            override fun render(index: Int, size: PdfRenderSize) =
+                timedOfflineStage("PDFBox render") { document.render(index, size) }
+            override fun close() = timedOfflineStage("PDFBox close") { document.close() }
+        }
+    }
+}
+
 internal class OfflineFixtureOwner(val root: Path,val source: OfflineFixtureSource,realPdf: Boolean=false) {
     val text=FileTextPreparer(root.resolve("cache/text"))
     val epub=FileEpubPreparer(root.resolve("cache/epub"))
     val pages=CbzPagePreparer(root.resolve("cache/cbz"))
-    val pdf=FilePdfPreparer(root.resolve("cache/pdf"),if(realPdf) platformPdfEngine() else PdfEngine {object: PdfEngineDocument {
+    val pdf=FilePdfPreparer(root.resolve("cache/pdf"),if(realPdf) measuredDesktopEngine() else PdfEngine {object: PdfEngineDocument {
         override val pages=listOf(PdfPageGeometry(612.0,792.0))
         override fun render(index: Int,size: PdfRenderSize)=PdfRaster(size,IntArray(size.width*size.height))
         override fun close()=Unit

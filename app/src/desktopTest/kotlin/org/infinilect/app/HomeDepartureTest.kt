@@ -12,11 +12,13 @@ import org.infinilect.app.discovery.*
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real App -> shell -> Home -> lazy rows, controlled catalog/cover completions.
  * The physical C55 crash is NOT reproduced by a passing shared-Compose test. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class HomeDepartureTest {
+    @get:Rule val uiThread = UiThread()
     private class Source(val cooperative: Boolean, val fails: Boolean) : PublicationSource, DiscoverySource {
         override val id = SourceId("original-departure-fixture")
         override val canBrowseGenres = true

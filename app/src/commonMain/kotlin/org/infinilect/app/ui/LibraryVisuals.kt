@@ -71,11 +71,11 @@ internal fun LibraryIconButton(label: String, glyph: LibraryGlyph, enabled: Bool
 @Composable
 internal fun LibraryChip(label: String, selected: Boolean, enabled: Boolean = true, choose: () -> Unit) {
     Box(Modifier.heightIn(min=48.dp).padding(vertical=4.dp)) {
-        Surface(onClick=choose,enabled=enabled,shape=androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            color=if(selected) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface.copy(alpha=.06f),
+        Surface(onClick=choose,enabled=enabled,shape=androidx.compose.foundation.shape.CircleShape,
+            color=if(selected) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface.copy(alpha=.07f),
             contentColor=if(selected) MaterialTheme.colors.onPrimary else MaterialTheme.colors.onSurface,
             modifier=Modifier.heightIn(min=40.dp).semantics {this.selected=selected}) {
-            Box(Modifier.padding(horizontal=12.dp,vertical=10.dp)) {Text(label,style=MaterialTheme.typography.caption,color=(if(selected) MaterialTheme.colors.onPrimary else MaterialTheme.colors.onSurface).copy(alpha=if(enabled) 1f else .6f))}
+            Box(Modifier.heightIn(min=40.dp).padding(horizontal=14.dp,vertical=10.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {Text(label,style=MaterialTheme.typography.caption,color=(if(selected) MaterialTheme.colors.onPrimary else MaterialTheme.colors.onSurface).copy(alpha=if(enabled) 1f else .6f))}
         }
     }
 }
@@ -84,7 +84,7 @@ internal fun LibraryChip(label: String, selected: Boolean, enabled: Boolean = tr
 @Composable
 internal fun PublicationReadAction(progress: org.infinilect.core.ReadingProgress?, enabled: Boolean = true, read: () -> Unit) {
     val strings=LocalAppStrings.current
-    Button(read,Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=enabled && LocalCatalogActions.current.mayRead,contentPadding=PaddingValues(12.dp)) {
+    Button(read,Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=enabled && LocalCatalogActions.current.mayRead,elevation=null,contentPadding=PaddingValues(12.dp)) {
         LibraryIcon(LibraryGlyph.BOOK);Spacer(Modifier.width(10.dp));Text(strings.status(readingAction(progress)))
     }
 }

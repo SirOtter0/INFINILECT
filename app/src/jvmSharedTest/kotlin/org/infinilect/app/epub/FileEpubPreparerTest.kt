@@ -2,6 +2,8 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app.epub
 
+import org.infinilect.app.fixturePath
+
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
@@ -414,9 +416,9 @@ class FileEpubPreparerTest {
         assertTrue(Files.exists(marker)); assertTrue(payloads(base).isEmpty())
     }
     @Test fun platformPathsArePrivateCacheNamespacesWithoutRelativeFallback() {
-        assertEquals(Path.of("/private/cache/epub-preparation-v1"), androidEpubDirectory(Path.of("/private/cache")))
+        assertEquals(Path.of(fixturePath("private/cache/epub-preparation-v1")), androidEpubDirectory(Path.of(fixturePath("private/cache"))))
         assertNull(androidEpubDirectory(Path.of("relative")))
-        assertEquals(Path.of("/home/test/.cache/org.infinilect.app/epub-preparation-v1"), desktopEpubDirectory("Linux", "/home/test", emptyMap()))
+        assertEquals(Path.of(fixturePath("home/test/.cache/org.infinilect.app/epub-preparation-v1")), desktopEpubDirectory("Linux", fixturePath("home/test"), emptyMap()))
         assertNull(desktopEpubDirectory("Linux", "relative", emptyMap()))
     }
     @Test fun productionBoundsCannotBeRaisedByConfiguration() {

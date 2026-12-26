@@ -71,7 +71,7 @@ internal class AndroidUpdateInstaller(context: Context) : UpdateInstaller {
                     session.fsync(out)
                 }
                 ensureActive()
-                val callback=Intent(context,UpdateInstallReceiver::class.java).setAction(INSTALL_CALLBACK)
+                val callback=Intent(INSTALL_CALLBACK).setClassName(context, "org.infinilect.app.updates.UpdateInstallReceiver")
                 val flags=PendingIntent.FLAG_UPDATE_CURRENT or (if(Build.VERSION.SDK_INT>=31) PendingIntent.FLAG_MUTABLE else 0)
                 val sender=PendingIntent.getBroadcast(context,id,callback,flags)
                 context.getSharedPreferences(INSTALL_STATUS,Context.MODE_PRIVATE).edit().putInt("session",id).putInt("status",PackageInstaller.STATUS_PENDING_USER_ACTION).apply()
@@ -112,7 +112,7 @@ private const val INSTALL_CALLBACK="org.infinilect.app.UPDATE_INSTALL_STATUS"
 
 /** Explicit, non-exported receiver. Only the system-held session PendingIntent supplies
  * the confirmation Intent. No release string becomes an Intent, URI or install parameter. */
-class UpdateInstallReceiver : BroadcastReceiver() {
+abstract class UpdateInstallStatusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if(intent.action!=INSTALL_CALLBACK) return
         val prefs=context.getSharedPreferences(INSTALL_STATUS,Context.MODE_PRIVATE)

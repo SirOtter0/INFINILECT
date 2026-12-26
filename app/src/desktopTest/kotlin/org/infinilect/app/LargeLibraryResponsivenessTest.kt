@@ -18,11 +18,13 @@ import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.*
+import org.junit.Rule
 
 /** 1,000 original synthetic publications, bounded cache, errors and tab disposal.
  * Diagnostic times include host scheduling/layout/render; never Android FPS. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class LargeLibraryResponsivenessTest {
+    @get:Rule val uiThread = UiThread()
     @Test fun thousandPublicationsKeepScrollOwnershipAndStorageDuringRepeatedEviction() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val data = FakeCollections()

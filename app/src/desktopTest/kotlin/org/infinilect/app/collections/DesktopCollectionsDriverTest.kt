@@ -2,6 +2,8 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app.collections
 
+import org.infinilect.app.fixturePath
+
 import java.nio.file.*
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
@@ -10,14 +12,14 @@ import org.infinilect.core.*
 
 class DesktopCollectionsDriverTest {
     @Test fun usesPersistentUserBaseButNeverProgressOrCacheDirectory() {
-        val progress=desktopProgressDirectory("Linux","/users/reader",mapOf("XDG_DATA_HOME" to "/data"))
-        assertEquals(Path.of("/data/org.infinilect.app/infinilect-collections.sqlite"),desktopCollectionsFile(progress))
+        val progress=desktopProgressDirectory("Linux",fixturePath("users/reader"),mapOf("XDG_DATA_HOME" to fixturePath("data")))
+        assertEquals(Path.of(fixturePath("data/org.infinilect.app/infinilect-collections.sqlite")),desktopCollectionsFile(progress))
         assertFalse(assertNotNull(desktopCollectionsFile(progress)).startsWith(assertNotNull(progress)))
         assertNull(desktopCollectionsFile(Path.of("relative")));assertNull(desktopCollectionsFile(null))
     }
     @Test fun relativeEnvironmentPathUsesSafeFallbackOrDisablesPersistence() {
-        assertEquals(Path.of("/user/.local/share/org.infinilect.app/infinilect-collections.sqlite"),
-            desktopCollectionsFile(desktopProgressDirectory("Linux","/user",mapOf("XDG_DATA_HOME" to "relative"))))
+        assertEquals(Path.of(fixturePath("user/.local/share/org.infinilect.app/infinilect-collections.sqlite")),
+            desktopCollectionsFile(desktopProgressDirectory("Linux",fixturePath("user"),mapOf("XDG_DATA_HOME" to "relative"))))
         assertNull(desktopCollectionsFile(desktopProgressDirectory("Linux","relative",emptyMap())))
     }
     @Test fun productionDriverAndNewStoreRestoreDurableLibraryAndHistory()=runTest {
@@ -46,7 +48,7 @@ class DesktopCollectionsDriverTest {
     @Test fun specialCharactersInUserDirectoryDoNotBecomeJdbcOptions()=runTest {
         val root=Files.createTempDirectory("infinilect-jdbc-encoding")
         try {
-            val file=root.resolve("folder?mode=memory#作者").resolve(COLLECTIONS_DATABASE_NAME)
+            val file=root.resolve(if (root.fileSystem.separator == "/") "folder?mode=memory#作者" else "carpeta á %3Fmode=memory#作者").resolve(COLLECTIONS_DATABASE_NAME)
             val id=PublicationId(SourceId("fixture"),"1")
             val snapshot=PublicationSnapshot(id,"Title",PublicationType.BOOK)
             val first=SqlCollectionsStore({desktopCollectionsDriver(file)})

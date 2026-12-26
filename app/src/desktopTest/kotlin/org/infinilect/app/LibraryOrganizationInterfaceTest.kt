@@ -18,11 +18,13 @@ import org.infinilect.app.ui.*
 import org.infinilect.core.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 /** Real shared screen, dialogs, semantic actions and retained application session.
  * Headless host evidence; Android touch/TalkBack still require physical acceptance. */
 @OptIn(ExperimentalComposeUiApi::class,InternalComposeUiApi::class,ExperimentalCoroutinesApi::class)
 class LibraryOrganizationInterfaceTest {
+    @get:Rule val uiThread = UiThread()
     private fun tables() = runBlocking {
         deviceInterfaceLanguage();val previous=Locale.getDefault()
         try { interfaceLanguages.associateWith { language -> applyInterfaceLanguage(language);loadInterfaceStrings(getSystemResourceEnvironment()) } }

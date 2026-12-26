@@ -45,6 +45,7 @@ internal class ApplicationSession(
     /** Details may query one existing progress summary after a restart; never save/normalize it. */
     suspend fun savedPublicationProgress(id: PublicationId) = sources.progress?.publicationSummaries(listOf(id))
         ?.filter { it.id.publicationId == id }?.maxByOrNull { it.updatedAtEpochMillis }
+    suspend fun historyProgress(ids: List<PublicationId>) = sources.progress?.librarySummaries(ids).orEmpty()
     val downloads get()=sources.downloads
     val collections=CollectionsController(sources.collections,this.scope,clock) { sources.covers?.invalidate(it) }
     val libraryBrowser = org.infinilect.app.collections.LibraryBrowser(this.scope, collections.library, sources.libraryDispatcher,
@@ -73,9 +74,10 @@ internal class ApplicationSession(
         if (closed || opening.value !is OpenPublicationState.Idle) return
         homeLookup?.cancel()
         val generation = ++homeGeneration
-        val ids = collections.history.value.entries.take(8).map { it.publication.id }
+        // Home shows at most eight, but works opened without a saved position must not use up those places.
+        val ids = collections.history.value.entries.map { it.publication.id }
         homeLookup = scope.launch {
-            val summaries = sources.progress?.publicationSummaries(ids).orEmpty()
+            val summaries = sources.progress?.librarySummaries(ids).orEmpty()
             currentCoroutineContext().ensureActive()
             if (!closed && generation == homeGeneration) mutableHomeProgress.value = summaries
         }

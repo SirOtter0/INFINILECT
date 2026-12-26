@@ -32,6 +32,32 @@ class CoverThumbnailTest {
         val raster=decodeCoverThumbnail(image(48,72),"image/png");assertEquals(48 to 72,raster.width to raster.height)
         assertFails {decodeCoverThumbnail(byteArrayOf(1,2,3),"image/png")}
     }
+    /** One-pixel detail such as halftone must blend. Picking pixels kept only one of its colours. */
+    @Test fun fineArtworkDetailIsAveragedInsteadOfPicked()=runBlocking<Unit> {
+        for((w,h) in listOf(760 to 1080,800 to 1200)) {
+            val checks=BufferedImage(w,h,BufferedImage.TYPE_INT_RGB)
+            for(y in 0 until h) for(x in 0 until w) checks.setRGB(x,y,if((x+y)%2==0) 0xffffff else 0)
+            val bytes=ByteArrayOutputStream().use {ImageIO.write(checks,"png",it);it.toByteArray()}
+            val raster=decodeCoverThumbnail(bytes,"image/png")
+            assertTrue(raster.argb.all {it ushr 24==255 && (it and 255) in 96..160},"${w}x$h must blend to grey")
+        }
+    }
+    @Test fun portraitComicCoverUsesTheWholeThumbnailBudget()=runBlocking<Unit> {
+        val raster=decodeCoverThumbnail(image(800,1200,"jpeg"),"image/jpeg")
+        assertEquals(192 to 288,raster.width to raster.height)
+        for((w,h) in listOf(800 to 1200,663 to 1024,512 to 2048,1 to 2048,193 to 289,700 to 1400)) {
+            val (outputWidth,outputHeight)=CoverPolicy.size(w,h)
+            assertTrue(outputWidth in 1..CoverPolicy.WIDTH && outputHeight in 1..CoverPolicy.HEIGHT,"$w x $h")
+            assertTrue(outputWidth<=w && outputHeight<=h,"$w x $h is never enlarged")
+        }
+    }
+    @Test fun transparentPixelsDoNotDarkenTheAveragedEdge()=runBlocking<Unit> {
+        val half=BufferedImage(400,600,BufferedImage.TYPE_INT_ARGB)
+        for(y in 0 until 600) for(x in 0 until 400) half.setRGB(x,y,if((x+y)%2==0) 0xffff0000.toInt() else 0)
+        val bytes=ByteArrayOutputStream().use {ImageIO.write(half,"png",it);it.toByteArray()}
+        val raster=decodeCoverThumbnail(bytes,"image/png")
+        assertTrue(raster.argb.all {it shr 16 and 255>=250 && it and 0xffff==0 && it ushr 24 in 96..160})
+    }
     @Test fun oversizedSourceIsRejectedBeforeNativeDecode()=runBlocking<Unit> {
         assertFails {decodeCoverThumbnail(image(1200,1200),"image/png")}
         assertFails {decodeCoverThumbnail(ByteArray(RasterPolicy.ENCODED_BYTES+1),"image/png")}

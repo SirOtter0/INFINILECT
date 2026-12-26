@@ -21,7 +21,7 @@ class GutenbergPreviewSourceTest {
         val urls=mutableListOf<String>()
         val source=GutenbergSource(MockEngine{r->
             urls+=r.url.toString()
-            assertEquals("INFINILECT/0.0.1-SNAPSHOT (+https://github.com/SirOtter0/INFINILECT/issues)",r.headers[HttpHeaders.UserAgent]);assertEquals("identity",r.headers[HttpHeaders.AcceptEncoding])
+            assertEquals("INFINILECT/0.1.0 (+https://github.com/SirOtter0/INFINILECT/issues)",r.headers[HttpHeaders.UserAgent]);assertEquals("identity",r.headers[HttpHeaders.AcceptEncoding])
             val body=when {r.url.toString()==GUTENBERG_ROOT->previewRoot;r.url.parameters["page"]=="2"->previewPage(page=2);else->previewPage(next=true)}
             respond(body,headers=jsonHeaders())
         })

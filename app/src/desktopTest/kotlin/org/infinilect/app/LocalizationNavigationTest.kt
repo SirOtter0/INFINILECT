@@ -20,10 +20,12 @@ import org.infinilect.app.reader.pdf.*
 import org.infinilect.core.*
 import java.util.Locale
 import kotlin.test.*
+import org.junit.Rule
 
 /** Headless shared UI/semantics at Android/Desktop sizes; not physical Android evidence. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class LocalizationNavigationTest {
+    @get:Rule val uiThread = UiThread()
     private fun tables() = runBlocking {
         deviceInterfaceLanguage(); val previous=Locale.getDefault()
         try { interfaceLanguages.associateWith { language -> applyInterfaceLanguage(language); loadInterfaceStrings(getSystemResourceEnvironment()) } }

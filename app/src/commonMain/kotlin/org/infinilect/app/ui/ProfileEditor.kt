@@ -2,6 +2,7 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app.ui
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,7 +33,8 @@ internal fun ProfileEditor(profile: LocalProfile, save: (LocalProfile) -> Unit, 
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Surface(Modifier.widthIn(max = 520.dp).fillMaxWidth(.94f).heightIn(max = maxHeight-24.dp)
                 .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) { close(); true } else false }, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                val scroll = rememberScrollState()
+                DesktopScrollbar(scroll) { bounds -> Column(bounds.padding(24.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(if (profile.setupHandled) strings[UiText.PROFILE] else strings[UiText.LOCAL_PROFILE], style = MaterialTheme.typography.h6, modifier = Modifier.semantics { heading() })
                     Text(strings[UiText.LOCAL_PROFILE_NOTICE])
                     OutlinedTextField(name, { value ->
@@ -52,7 +54,7 @@ internal fun ProfileEditor(profile: LocalProfile, save: (LocalProfile) -> Unit, 
                     }
                     if (!profile.setupHandled) TextButton({ save(profile.copy(interfaceLanguage = language, setupHandled = true)); close() }, Modifier.heightIn(min = 48.dp)) { Text(strings[UiText.SET_UP_LATER]) }
                 }
-            }
+            } }
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
     }
@@ -75,14 +77,15 @@ private fun CountryPicker(countries: List<ResidenceCountry>, choose: (String) ->
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).focusRequester(focus))
                     val matching = countries.filter { it.label.contains(query.trim(), ignoreCase = true) || it.code.equals(query.trim(), ignoreCase = true) }
                         .sortedBy { if (it.code.equals(query.trim(), ignoreCase = true)) 0 else 1 }
-                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                    val list = rememberLazyListState()
+                    DesktopScrollbar(list, Modifier.weight(1f, fill = false), gutter = 20.dp) { bounds -> LazyColumn(bounds, state = list) {
                         if (matching.isEmpty()) item { Text(strings[UiText.NO_COUNTRY]) }
                         items(matching, key = { it.code }) { item ->
                             TextButton({ choose(item.code) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = strings.format(UiText.CHOOSE_COUNTRY_CODE, item.code) }) {
                                 Text(item.label, Modifier.weight(1f)); Text(item.code, style = MaterialTheme.typography.caption)
                             }
                         }
-                    }
+                    } }
                     TextButton(close, Modifier.heightIn(min = 48.dp)) { Text(strings[UiText.CANCEL]) }
                 }
             }

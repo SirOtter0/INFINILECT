@@ -65,6 +65,7 @@ internal class LibraryBrowser(private val scope: CoroutineScope, private val ent
     private val mutableWorking = MutableStateFlow(false)
     val working = mutableWorking.asStateFlow()
     private val progress = MutableStateFlow<List<ReadingProgress>>(emptyList())
+    val progressSummaries = progress.asStateFlow()
     private var active = false
     fun activate() {
         if (active) return

@@ -11,9 +11,11 @@ import kotlinx.coroutines.test.*
 import org.infinilect.app.reader.epub.*
 import org.infinilect.core.*
 import kotlin.test.*
+import org.junit.Rule
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class EpubWindowLayoutTest {
+    @get:Rule val uiThread = UiThread()
     private val path = EpubEntryPath("OPS/chapter.xhtml")
     private val publication = PublicationId(SourceId("original"), "window-layout")
     private inner class Doc : EpubDocument {
@@ -114,6 +116,23 @@ class EpubWindowLayoutTest {
                 assertTrue(f.nodes().any{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text==text(128)}==true})
                 f.scene.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(key=androidx.compose.ui.input.key.Key.DirectionLeft,type=androidx.compose.ui.input.key.KeyEventType.KeyDown,isAltPressed=true));f.pump();assertEquals(0,ready(reader).chapter.startBlock)
                 assertTrue(f.nodes().any{it.config.getOrNull(SemanticsProperties.Text)?.any{t->t.text==text(127)}==true})
+            }
+        }finally{reader.close()}
+    }
+    @Test fun altGrAndCtrlAltArrowsKeepTheReadingWindow()=runTest {
+        val reader=EpubReaderController(Doc(),ReadingProgressId(publication,"book",PublicationFormat.EPUB),backgroundScope,Parser())
+        try{
+            reader.initialize(null)
+            Scene(this).use{f->
+                f.content{EpubReader(reader,false,{},"Back")}
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionRight,altGr=true);f.pump()
+                assertEquals(0,ready(reader).chapter.startBlock)
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionRight,alt=true,ctrl=true);f.pump()
+                assertEquals(0,ready(reader).chapter.startBlock)
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionRight,alt=true);f.pump()
+                assertEquals(128,ready(reader).chapter.startBlock)
+                f.scene.pressKey(androidx.compose.ui.input.key.Key.DirectionLeft,altGr=true);f.pump()
+                assertEquals(128,ready(reader).chapter.startBlock)
             }
         }finally{reader.close()}
     }
