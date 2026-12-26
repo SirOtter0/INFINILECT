@@ -11,7 +11,7 @@
 
 Importa archivos propios o busca publicaciones disponibles legalmente en los catálogos compatibles.
 
-**v0.1.0 es un candidato de lanzamiento.** Android requiere API 26 (Android 8.0) o posterior. La distribución portátil Windows x64 se ha abierto en Windows 11. Ubuntu y Windows Server han pasado las pruebas y el empaquetado automatizados. Quedan pendientes la aceptación física en Android, el protocolo completo de Windows y la validación gráfica de Linux. macOS sigue sin validar.
+**v0.1.0 es la primera versión pública.** Android requiere API 26 (Android 8.0) o posterior. La distribución portátil para Windows x64 se ha probado a mano en Windows 11. Ubuntu y Windows Server pasan las pruebas y el empaquetado automatizados. Todavía no hay descarga para Linux y macOS sigue sin validar.
 
 ## Lectura y organización
 

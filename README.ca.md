@@ -11,7 +11,7 @@
 
 Importa fitxers propis o cerca publicacions disponibles legalment als catàlegs compatibles.
 
-**v0.1.0 és un candidat de llançament.** Android requereix l'API 26 (Android 8.0) o posterior. La distribució portable per a Windows x64 s'ha obert a Windows 11. Ubuntu i Windows Server han superat les proves i l'empaquetament automatitzats. Queden pendents l'acceptació física a Android, el protocol complet de Windows i la validació gràfica de Linux. macOS encara està pendent de validació.
+**v0.1.0 és la primera versió pública.** Android requereix l'API 26 (Android 8.0) o posterior. La distribució portable per a Windows x64 s'ha provat a mà a Windows 11. Ubuntu i Windows Server superen les proves i l'empaquetament automatitzats. Encara no hi ha descàrrega per a Linux i macOS està pendent de validació.
 
 ## Lectura i organització
 

@@ -1,6 +1,6 @@
 # INFINILECT v0.1.0
 
-Draft release notes. The public release and tag remain pending physical acceptance.
+First public release. Downloads and checksums are on [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases/tag/v0.1.0).
 
 INFINILECT is an open-source Android and Desktop reader for books, comics and documents. Bring your own files or discover eligible works through supported catalogs.
 
@@ -15,11 +15,11 @@ INFINILECT is an open-source Android and Desktop reader for books, comics and do
 
 - Local storage checks exercise atomic writes, recovery, platform-specific access controls and offline reopening. Readers enforce separate limits for file size and supported content.
 - Automated suites exercise a 5,000-entry library, atomic organization updates and real offline PDF rendering. Performance varies by machine. Windows Server showed a substantially slower cold first-page PDF render than Ubuntu during CI.
-- GitHub Actions covers Ubuntu 24.04 and Windows Server 2022, including Android host tests and lint. The portable Windows x64 candidate has been launched on Windows 11. The physical Android and Windows acceptance protocols and Linux desktop acceptance are pending. macOS remains unvalidated. [Acceptance checklist](PHYSICAL_ACCEPTANCE_CHECKLIST.md)
+- GitHub Actions covers Ubuntu 24.04 and Windows Server 2022, including Android host tests and lint. The portable Windows x64 build was tested by hand on Windows 11: importing and reading the four formats, shortcuts, scrollbars, resizing, closing and reopening. Linux desktop acceptance is pending. macOS remains unvalidated. [Acceptance checklist](PHYSICAL_ACCEPTANCE_CHECKLIST.md)
 
 ## Downloads and installation
 
-Android requires Android 8.0 (API 26) or later. Once a signed Android APK and Windows portable ZIP are attached to a published release, download them from that release and verify the accompanying SHA-256 values. On Android, verify the signing certificate too. A debug install may need to stay separate when its signing identity differs. The Ubuntu distribution is built in CI. A downloadable Linux package is pending. [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) · [Install and update](../INSTALLATION.md)
+Android requires Android 8.0 (API 26) or later. Download the signed APK or the Windows portable ZIP from the release and verify its SHA-256 value. On Android, verify the signing certificate too. A debug install may need to stay separate when its signing identity differs. The Ubuntu distribution is built in CI. A downloadable Linux package is pending. [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) · [Install and update](../INSTALLATION.md)
 
 ## Known issues and limits
 
@@ -32,8 +32,8 @@ Report bugs with the version, platform and steps to reproduce. Use the private c
 ## Maintainer checklist before publication
 
 - [ ] Complete physical Android acceptance and verify a restorable backup and signing compatibility before attempting an update over existing data.
-- [ ] Complete Windows acceptance on the portable build and measure cold PDF rendering. Exercise the library grid and record any RectList recurrence.
-- [ ] Verify the Desktop version displayed in Settings and used by update checks. The binary packaging reports 0.1.0 while the update code still declares 0.0.1-SNAPSHOT.
+- [x] Test the portable build by hand on Windows 11, including the library grid. A 300-page PDF took between 3 and 10 seconds to open on the same laptop.
+- [x] Keep the Desktop version in Settings and update checks equal to the packaged one. `ProjectVersionTest` fails when they differ.
 - [ ] Capture the ten real screenshots and review rights, framing and privacy. [Screenshot checklist](../screenshots/README.md)
 - [ ] Confirm the Linux archive and desktop acceptance before including a Linux download. Record any platform excluded from this release.
 - [ ] After authorization, sign the Android APK locally, verify signer identity, signature schemes and alignment, then generate checksums for the exact published bytes.

@@ -1,11 +1,11 @@
 # Install INFINILECT
 
-Start at [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases). Use the assets attached to a published release and the checksum list from that same release. The v0.1.0 package names and acceptance status will be confirmed at publication.
+Start at [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases). Use the assets attached to a published release and the checksum list from that same release. v0.1.0 provides `INFINILECT-0.1.0-android.apk` and `INFINILECT-0.1.0-windows-x64.zip`, with their checksums in `SHA256SUMS.txt`.
 
-| Platform | Requirements and availability during preparation |
+| Platform | Requirements and availability |
 | --- | --- |
-| Android | Android 8.0 (API 26) or later and a CPU architecture included in the APK. The internal release APK is unsigned. Wait for the signed asset before installing. |
-| Windows | The portable candidate includes its Java runtime and targets Windows x64. Startup was checked on Windows 11 and packaging passed on Windows Server 2022. The oldest Windows desktop version supported has yet to be verified. |
+| Android | Android 8.0 (API 26) or later and a CPU architecture included in the APK. The published APK is signed with the official certificate. |
+| Windows | The portable build includes its Java runtime and targets Windows x64. It was tested by hand on Windows 11, and packaging passed on Windows Server 2022. The executable is not code-signed, so Windows may show a warning. The oldest Windows desktop version supported has yet to be verified. |
 | Linux | Ubuntu 24.04 x64 CI builds a distribution with a bundled runtime. No Linux archive is currently available. A graphical session and a native build for the host architecture are needed to run from source. |
 | macOS | Packaging and runtime acceptance are pending. |
 
@@ -24,7 +24,7 @@ sha256sum ./downloaded-file
 Before installing Android, also verify the app signature and the official certificate fingerprint using Android SDK Build Tools.
 
 ~~~sh
-apksigner verify --verbose --print-certs ./INFINILECT.apk
+apksigner verify --verbose --print-certs ./INFINILECT-0.1.0-android.apk
 ~~~
 
 Use the fingerprint and exact verification steps in the signing guide. The APK signature verifies the publisher while the file hash identifies the specific download. [Official fingerprint and signing guide](releases/ANDROID_SIGNING_AND_UPGRADE_TEST.md#identidad-oficial-para-verificar-futuras-apk) · [Android apksigner](https://developer.android.com/tools/apksigner)

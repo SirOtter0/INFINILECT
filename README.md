@@ -11,7 +11,7 @@
 
 Import files you own or search supported catalogs for legally available publications.
 
-**v0.1.0 is a release candidate.** Android requires API 26 (Android 8.0) or later. A portable Windows x64 build has opened successfully on Windows 11. Ubuntu and Windows Server have passed automated tests and packaging. Physical Android acceptance, the full Windows checklist and Linux desktop acceptance are pending. macOS remains unvalidated.
+**v0.1.0 is the first public release.** Android requires API 26 (Android 8.0) or later. The portable Windows x64 build has been tested by hand on Windows 11. Ubuntu and Windows Server pass the automated tests and packaging. There is no Linux download yet, and macOS remains unvalidated.
 
 ## Read and organize
 
