@@ -389,6 +389,18 @@ exit 1
                     package_linux.main()
                 self.assertFalse(self.archive.exists())
 
+    def test_desktop_jar_must_be_first_on_classpath(self):
+        cfg = self.cfg.read_text()
+        for jar in (self.stub, self.own, self.dependency):
+            with self.subTest(first=jar.name):
+                lines = cfg.splitlines(keepends=True)
+                index = lines.index(f"app.classpath=$APPDIR/{jar.name}\n")
+                lines[1], lines[index] = lines[index], lines[1]
+                self.cfg.write_text("".join(lines))
+                with self.assertRaisesRegex(ValueError, "First classpath entry.*desktopApp"):
+                    package_linux.main()
+                self.assertFalse(self.archive.exists())
+
     def test_unexpected_classpath_entry(self):
         self.cfg.write_text(self.cfg.read_text() + "app.classpath=$APPDIR/../other.jar\n")
         with self.assertRaisesRegex(ValueError, "classpath"):

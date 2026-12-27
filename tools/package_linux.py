@@ -279,7 +279,10 @@ def check_jars(jars, version, stub):
         problems.append(f"Missing project JARs {sorted(outputs)}")
     if problems:
         raise ValueError(". ".join(problems))
-    return project[f"desktopApp-{version}.jar"]
+    desktop = project[f"desktopApp-{version}.jar"]
+    if jars[0] != desktop.name:
+        raise ValueError(f"First classpath entry in desktopApp.cfg must be {desktop.name}, found {jars[0]}")
+    return desktop
 
 
 def launcher_config():

@@ -118,7 +118,7 @@ En Linux sin `DBUS_SESSION_BUS_ADDRESS`, libdbus puede iniciar un monitor `dbus-
 
 ### Mediciones de cierre del candidato
 
-La auditoría local probó el archivo de `09aea24`, extraído y ejecutado con su lanzador. Las revisiones posteriores solo cambian los controles de empaquetado, las pruebas y la documentación. La aplicación se mantiene sin cambios. En Linux se pidió el cierre con `WM_DELETE_WINDOW`. Los escenarios con XTest ejercitaron la interfaz real. La tabla mide el cierre, sin certificar el resultado de cada operación previa.
+La auditoría local extrajo cada archivo y ejecutó la aplicación con su lanzador. La fila de cierre durante una descarga corresponde a `66e0ec7` y las demás filas locales a `09aea24`. La aplicación no cambió entre ambas revisiones. En Linux se pidió el cierre con `WM_DELETE_WINDOW`. Los escenarios con XTest ejercitaron la interfaz real. La tabla mide el cierre, sin certificar el resultado de cada operación previa.
 
 La [ejecución 52021560154 de la CI](https://github.com/SirOtter0/INFINILECT/actions/runs/52021560154) de la PR en `c93fd8f` superó las pruebas y el empaquetado en Ubuntu y los diez cierres reales en cada plataforma. No se recopilaron tiempos individuales de la CI.
 
@@ -127,6 +127,7 @@ La [ejecución 52021560154 de la CI](https://github.com/SirOtter0/INFINILECT/act
 | XWayland virtual, lectura e importación de TXT, EPUB, CBZ y PDF | 24 | 24 | 1,12–1,32 | 0 | 0 |
 | XWayland virtual, 8 aperturas de PDF por sesión (64 procesos PDF distintos) | 8 | 8 | 1,17–1,37 | 0 | 0 |
 | XWayland virtual, búsquedas, cancelación, lectura en red y descargas | 18 | 18 | 1,17–1,52 | 0 | 0 |
+| XWayland virtual, cierre durante una descarga (`66e0ec7`) | 6 | 6 | 1,42–1,52 | 0 | 0 |
 | XWayland virtual, cambios de tema y edición de biblioteca | 10 | 10 | 1,12–1,37 | 0 | 0 |
 | XWayland virtual, sin operación previa | 20 | 20 | 1,17–1,37 | 0 | 0 |
 | Servidor X11 sin gestor de ventanas (Xwayland rootful), incluida la salida del auxiliar `dbus-launch` | 15 | 15 | 4,20–4,39 | 0 | 0 |
@@ -139,7 +140,11 @@ La [ejecución 52021560154 de la CI](https://github.com/SirOtter0/INFINILECT/act
 
 En XWayland virtual y con la GPU NVIDIA, `drv.py` anotó los PID de los hijos directos justo antes de pedir el cierre y comprobó en `/proc` si seguían presentes 0,2 s después de salir el lanzador. El recuento solo cubre esos PID. En la serie inicial de Ubuntu no se midió la supervivencia de los hijos. En X11 sin gestor, en los 24 cierres posteriores de Ubuntu y en la CI de Linux, `tools/test_desktop_close.py` exigió que no quedara ningún proceso vivo en la sesión privada. En Windows se exigió que el Job Object que agrupa al lanzador y sus descendientes quedara sin procesos activos.
 
-En la serie de red se confirmaron tres descargas. Dos habían terminado antes del cierre y una seguía en curso. En otros tres ensayos se pidió el cierre justo después de confirmar la descarga (`N3.cage.log` y capturas revisadas por Claude).
+En la serie de red de `09aea24` (`N3.cage.log`), dos descargas habían terminado antes del cierre. Los otros cuatro intentos no acreditan que se iniciara la transferencia. El arnés hacía clic en momentos fijos. En la captura de `dlreal0` seguía abierto el diálogo de confirmación y en las tres de `dlcut` no se veía ni el diálogo ni un indicador de progreso.
+
+En `66e0ec7`, el arnés `arnes/dlmid.py` esperó a que apareciera el diálogo, confirmó la descarga y pidió el cierre en cuanto detectó el archivo `.part`. En ese momento, el archivo tenía 0 bytes en dos ensayos y entre 16 y 32 KiB en los otros cuatro. Tras cada cierre solo quedó un `.record` de 400 bytes, sin `.part` ni `.payload` (`cierres/descargas/M1.jsonl` y `M2.jsonl`).
+
+En una serie adicional de confirmación con el archivo de `66e0ec7`, se registraron salidas 0 sin hijos supervivientes en 8 de 8 cierres en XWayland virtual (`cierres/Z1.cage.log`), 8 de 8 en el servidor X11 sin gestor de ventanas (`cierres/Z2.cage.log`) y 3 de 3 tras intentos de lectura de PDF, importación y descarga (`cierres/Z3.jsonl`).
 
 El progreso de un EPUB y el tema cambiados justo antes de cerrar se conservaron al reabrir en 2 de 2 ensayos. En los volcados previos al cierre no se detectaron otros hilos no daemon aparte de los habituales `main`, `AWT-Shutdown` y `AWT-EventQueue-0`. En el servidor X11 sin gestor, el candidato original se bloqueó en 2 de 10 cierres.
 
