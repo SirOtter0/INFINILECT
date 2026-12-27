@@ -292,13 +292,26 @@ class ApplicationInterfaceTest {
             f.importGate=null;f.click("Import local file");assertFalse(f.app.importing.value.busy);assertEquals(2,f.picked)
         }
     }
+    @Test fun textReaderFollowsExplicitLightAndDarkThemes() = runTest {
+        for (mode in listOf(ApplicationThemeMode.LIGHT, ApplicationThemeMode.DARK)) {
+            Fixture(this).use { f ->
+                f.settings.change(mode)
+                f.pump()
+                f.app.openSaved(PublicationSnapshot.from(f.source.books.first()))
+                f.pump()
+                assertEquals(mode == ApplicationThemeMode.DARK, assertNotNull(f.readerAppearance).dark)
+            }
+        }
+    }
     @Test fun openReaderReturnRestoresDestinationProgressAndGridViewport() = runTest {
         Fixture(this,count=30).use { f ->
             f.nav(Destination.LIBRARY);f.reach(20)
             val before=f.nodes().first {it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)!=null}.config[SemanticsProperties.VerticalScrollAxisRange].value()
+            // SYSTEM may resolve to dark on the host running the test.
+            val expectedAppearance = assertNotNull(f.appAppearance)
             f.app.openSaved(PublicationSnapshot.from(f.source.books[20]));f.pump()
             assertIs<OpenPublicationState.Ready>(f.app.opening.value)
-            assertFalse(f.visible("Navigate to Library"));assertEquals(false,f.readerAppearance?.dark)
+            assertFalse(f.visible("Navigate to Library"));assertEquals(expectedAppearance, f.readerAppearance)
             val reading=assertNotNull(assertIs<OpenPublicationState.Ready>(f.app.opening.value).reading)
             reading.report(12);f.app.flushProgress();f.pump();val saved=f.saved.lastOrNull()
             f.app.back();f.pump();assertEquals(Destination.LIBRARY,f.app.destination.value)

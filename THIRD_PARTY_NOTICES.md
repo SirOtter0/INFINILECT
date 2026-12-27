@@ -1,5 +1,55 @@
 # Third-party notices
 
+## Linux x86_64 portable image — 0.1.0
+
+The archive's `SOURCE` identifies the INFINILECT commit and gives the checkout
+commands. The repository links below point to project documentation. For the
+matching revision, read those paths in that checkout.
+
+The desktop classpath includes [JetBrains Runtime API](https://github.com/JetBrains/JetBrainsRuntimeApi)
+(`org.jetbrains.runtime:jbr-api:1.9.0`) and [JSpecify](https://github.com/jspecify/jspecify)
+(`org.jspecify:jspecify:1.0.0`). Both Maven POMs declare
+[Apache-2.0](third-party/Apache-2.0.txt).
+
+The reduced Eclipse Temurin 21 runtime includes OpenJDK code under GPLv2 with
+the Classpath Exception. See `lib/runtime/legal/java.base/LICENSE`,
+`ADDITIONAL_LICENSE_INFO` in the same directory and the notices for each
+module under `lib/runtime/legal/`. The source repository is
+[adoptium/jdk21u](https://github.com/adoptium/jdk21u). The audited JDK build
+is `jdk-21.0.13.1+2`. For each archive, `SOURCE` records the tag derived from
+`IMPLEMENTOR_VERSION` in the build JDK's `release` file. The reduced
+`lib/runtime/release` retains only the Java version and module list.
+
+### Native rendering
+
+Skiko 0.150.1 ([Apache-2.0](third-party/skiko-LICENSE.txt)) supplies
+`libskiko-linux-x64.so` in `org.jetbrains.skiko:skiko-awt-runtime-linux-x64`.
+It includes Skia `m150-1f14f1166a` ([license](third-party/skia-license.txt)).
+The table links the local texts to the revisions pinned in Skia's `DEPS`.
+The inventory uses the Linux build flags in `build-pack.py` and inspection
+of the native library. The JDK's own copies have separate module notices.
+
+Portions of this software are copyright © 1996–2026 The FreeType Project (https://freetype.org). All rights reserved.
+This software is based in part on the work of the FreeType Team.
+FreeType is included under the FreeType License (FTL).
+
+This software is based in part on the work of the Independent JPEG Group.
+
+This product includes DNG technology under license by Adobe Systems Incorporated.
+
+| Component | Texts in the archive | Upstream files at pinned revisions |
+| --- | --- | --- |
+| FreeType | [freetype-LICENSE.txt](third-party/freetype-LICENSE.txt), [freetype-FTL.txt](third-party/freetype-FTL.txt), [freetype-BDF.txt](third-party/freetype-BDF.txt), [freetype-PCF.txt](third-party/freetype-PCF.txt) | [LICENSE.TXT](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/LICENSE.TXT), [docs/FTL.TXT](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/docs/FTL.TXT), [src/bdf/README](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/src/bdf/README), [src/pcf/README](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/src/pcf/README) |
+| HarfBuzz | [harfbuzz-COPYING.txt](third-party/harfbuzz-COPYING.txt) | [COPYING](https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/COPYING) |
+| ICU 74 | [icu-LICENSE.txt](third-party/icu-LICENSE.txt) | [LICENSE](https://chromium.googlesource.com/chromium/deps/icu.git/+/364118a1d9da24bb5b770ac3d762ac144d6da5a4/LICENSE) |
+| libpng 1.6.56 | [libpng-LICENSE.txt](third-party/libpng-LICENSE.txt) | [LICENSE](https://skia.googlesource.com/third_party/libpng.git/+/d5515b5b8be3901aac04e5bd8bd5c89f287bcd33/LICENSE) |
+| libjpeg-turbo 3.1.0 | [libjpeg-turbo-LICENSE.txt](third-party/libjpeg-turbo-LICENSE.txt), [libjpeg-turbo-README.ijg.txt](third-party/libjpeg-turbo-README.ijg.txt) | [LICENSE.md](https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/LICENSE.md), [README.ijg](https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/README.ijg) |
+| libwebp | [COPYING followed by PATENTS](third-party/libwebp-COPYING-PATENTS.txt) | [COPYING](https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/COPYING), [PATENTS](https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/PATENTS) |
+| Expat | [expat-COPYING.txt](third-party/expat-COPYING.txt) | [COPYING](https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/6154446fccefbf3ca644894f598969113b0c7bcd/COPYING) |
+| zlib | [zlib-LICENSE.txt](third-party/zlib-LICENSE.txt) | [LICENSE](https://chromium.googlesource.com/chromium/src/third_party/zlib/+/646b7f569718921d7d4b5b8e22572ff6c76f2596/LICENSE) |
+| Wuffs | [wuffs-LICENSE.txt](third-party/wuffs-LICENSE.txt) | [LICENSE](https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git/+/e3f919ccfe3ef542cfc983a82146070258fb57f8/LICENSE) |
+| DNG SDK | [dng_sdk-LICENSE.txt](third-party/dng_sdk-LICENSE.txt), [dng_sdk-NOTICE.txt](third-party/dng_sdk-NOTICE.txt) | [LICENSE](https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/LICENSE), [NOTICE](https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/NOTICE) |
+| PIEX | [piex-LICENSE.txt](third-party/piex-LICENSE.txt) | [LICENSE](https://android.googlesource.com/platform/external/piex.git/+/bb217acdca1cc0c16b704669dd6f91a1b509c406/LICENSE) |
 
 ## Android HTTP body cancellation — PR #33
 
@@ -28,12 +78,12 @@ that exact binary hash. Its notice, source information and full MPL-2.0 text are
 included in the APK asset.
 Data terms remain MPL-2.0 in the GPLv3 larger work; no data is relabeled Apache.
 
-The Android debug APK ships [attributions and full Apache-2.0/MPL-2.0 texts](androidApp/src/main/assets/licenses/network-transport-NOTICE.txt).
+The Android debug APK ships [attributions and full Apache-2.0/MPL-2.0 texts](https://github.com/SirOtter0/INFINILECT/blob/main/androidApp/src/main/assets/licenses/network-transport-NOTICE.txt).
 No upstream source code is copied into the implementation. The existing AndroidX
 Startup provider gains OkHttp's platform/context initializer from its AAR; no new
 runtime permission is needed (INTERNET already existed). See the
-[resolved-dependency update](docs/ANDROID_DEPENDENCIES.md) and
-[crash evidence and limitations](docs/ANDROID_PERFORMANCE.md#pr-33--causa-profunda-readclose-del-stream-android).
+[resolved-dependency update](https://github.com/SirOtter0/INFINILECT/blob/main/docs/ANDROID_DEPENDENCIES.md) and
+[crash evidence and limitations](https://github.com/SirOtter0/INFINILECT/blob/main/docs/ANDROID_PERFORMANCE.md#pr-33--causa-profunda-readclose-del-stream-android).
 
 
 ## Local EPUB translation — PR #31
@@ -58,7 +108,7 @@ confirmed by [Mozilla](https://github.com/mozilla/translations/issues/1434#issue
 Only explicitly requested, hash-pinned English↔Spanish models are downloaded into
 private storage; no weights, book files or ML Kit are bundled. Model licenses are
 not inferred from the wrapper license. INFINILECT stays GPL-3.0-or-later; MPL
-source/notice obligations are retained. See [architecture and evidence](docs/EPUB_TRANSLATION.md).
+source/notice obligations are retained. See [architecture and evidence](https://github.com/SirOtter0/INFINILECT/blob/main/docs/EPUB_TRANSLATION.md).
 
 
 ## Bounded local PDF — PR #20
@@ -138,7 +188,7 @@ wrapper downloads that distribution rather than including it in this repository.
 
 Compose also brings UI support libraries and native rendering components; these
 are not optional new product features. Versions and artifact metadata are recorded
-in [the resolved dependency inventory](docs/DEPENDENCIES.md).
+in [the resolved dependency inventory](https://github.com/SirOtter0/INFINILECT/blob/main/docs/DEPENDENCIES.md).
 
 - JetBrains AndroidX / AndroidX libraries: Apache-2.0; see the resolved Maven POMs
   and [AndroidX license](https://android.googlesource.com/platform/frameworks/support/+/refs/heads/androidx-main/LICENSE.txt).
@@ -205,7 +255,7 @@ Android, not copied into the APK. Android SDK command-line/build/platform tools
 are external prerequisites governed by [SDK terms](https://developer.android.com/studio/terms),
 not project libraries or redistributed SDK binaries.
 
-The full [current graph inventory](docs/ANDROID_DEPENDENCIES.md) distinguishes
+The full [current graph inventory](https://github.com/SirOtter0/INFINILECT/blob/main/docs/ANDROID_DEPENDENCIES.md) distinguishes
 runtime, host tests and tooling, including metadata/BOM components. AGP brings
 additional separately licensed tooling, including Bouncy Castle (MIT), JDOM's
 BSD-style license, JNA's Apache-2.0/LGPL dual option and universalchardet (MPL-1.1).
@@ -223,7 +273,7 @@ are Apache-2.0. [Stable upstream release](https://github.com/sqldelight/sqldelig
 [official multiplatform driver setup](https://sqldelight.github.io/sqldelight/latest/multiplatform_sqlite/).
 Existing [Apache license copy](third-party/Apache-2.0.txt) applies. AndroidX SQLite
 and SQLite Framework **2.7.1** retain Apache-2.0 (official Google Maven POMs linked
-in [DEPENDENCIES](docs/DEPENDENCIES.md)). Core and ReadingProgress do not use SQLDelight.
+in [DEPENDENCIES](https://github.com/SirOtter0/INFINILECT/blob/main/docs/DEPENDENCIES.md)). Core and ReadingProgress do not use SQLDelight.
 
 Desktop/host-test Xerial SQLite JDBC **3.53.4.0** is Apache-2.0, with inherited
 Zentus code under BSD-2-Clause and native SQLite in the public domain. Retain both

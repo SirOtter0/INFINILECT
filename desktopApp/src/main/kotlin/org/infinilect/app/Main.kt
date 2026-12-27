@@ -19,7 +19,9 @@ fun main(arguments: Array<String>) {
     if (isPdfWorker(arguments)) runPdfWorker() else runApplication()
 }
 
-private fun runApplication() = application {
+// Compose otherwise calls exitProcess immediately after window disposal. A late X11 event
+// can then deadlock AWT-XAWT and the libGLX finalizer on the Xlib display lock.
+private fun runApplication() = application(exitProcessOnExit = false) {
     val sources = remember { createApplicationSources() }
     val picker = remember { org.infinilect.app.imports.DesktopLocalFilePicker() }
     DisposableEffect(sources) { onDispose { sources.close() } }
