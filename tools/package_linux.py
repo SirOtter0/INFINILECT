@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Archive a freshly built Linux x64 Compose app image. Run from the checkout."""
+import argparse
 import gzip
 import hashlib
 import io
@@ -17,6 +18,86 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "desktopApp/build"
 IMAGE = BUILD / "compose/binaries/main/app/desktopApp"
 APP = IMAGE / "lib/app"
+
+# Reviewed Linux runtime dependencies, including the upstream Skiko JAR.
+# Gradle verifies other platforms and build tools too. Review changes here
+# alongside NOTICES. Groups distinguish artifacts with identical filenames.
+DEPENDENCIES = {
+    ("androidx.annotation", "annotation-jvm-1.9.1.jar"),
+    ("androidx.arch.core", "core-common-2.2.0.jar"),
+    ("androidx.collection", "collection-jvm-1.5.0.jar"),
+    ("androidx.compose.runtime", "runtime-annotation-jvm-1.12.1.jar"),
+    ("androidx.compose.runtime", "runtime-desktop-1.12.1.jar"),
+    ("androidx.compose.runtime", "runtime-retain-desktop-1.12.1.jar"),
+    ("androidx.compose.runtime", "runtime-saveable-desktop-1.12.1.jar"),
+    ("androidx.lifecycle", "lifecycle-common-jvm-2.11.0.jar"),
+    ("androidx.lifecycle", "lifecycle-runtime-compose-desktop-2.11.0.jar"),
+    ("androidx.lifecycle", "lifecycle-runtime-desktop-2.11.0.jar"),
+    ("androidx.lifecycle", "lifecycle-viewmodel-compose-desktop-2.11.0.jar"),
+    ("androidx.lifecycle", "lifecycle-viewmodel-desktop-2.11.0.jar"),
+    ("androidx.lifecycle", "lifecycle-viewmodel-savedstate-desktop-2.11.0.jar"),
+    ("androidx.navigationevent", "navigationevent-compose-desktop-1.1.1.jar"),
+    ("androidx.navigationevent", "navigationevent-desktop-1.1.1.jar"),
+    ("androidx.savedstate", "savedstate-compose-desktop-1.4.0.jar"),
+    ("androidx.savedstate", "savedstate-desktop-1.4.0.jar"),
+    ("app.cash.sqldelight", "jdbc-driver-2.4.0.jar"),
+    ("app.cash.sqldelight", "runtime-jvm-2.4.0.jar"),
+    ("app.cash.sqldelight", "sqlite-driver-2.4.0.jar"),
+    ("commons-logging", "commons-logging-1.4.0.jar"),
+    ("io.ktor", "ktor-client-core-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-client-java-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-events-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-http-cio-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-http-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-io-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-network-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-serialization-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-sse-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-utils-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-websocket-serialization-jvm-3.6.0.jar"),
+    ("io.ktor", "ktor-websockets-jvm-3.6.0.jar"),
+    ("org.apache.pdfbox", "fontbox-3.0.8.jar"),
+    ("org.apache.pdfbox", "pdfbox-3.0.8.jar"),
+    ("org.apache.pdfbox", "pdfbox-io-3.0.8.jar"),
+    ("org.jetbrains", "annotations-23.0.0.jar"),
+    ("org.jetbrains.androidx.lifecycle", "lifecycle-runtime-compose-desktop-2.9.6.jar"),
+    ("org.jetbrains.androidx.navigationevent", "navigationevent-compose-desktop-1.1.0.jar"),
+    ("org.jetbrains.androidx.savedstate", "savedstate-compose-desktop-1.3.6.jar"),
+    ("org.jetbrains.compose.animation", "animation-core-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.animation", "animation-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.components", "library-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.desktop", "desktop-jvm-1.12.1.jar"),
+    ("org.jetbrains.compose.foundation", "foundation-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.foundation", "foundation-layout-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.material", "material-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.material", "material-ripple-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.runtime", "runtime-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.runtime", "runtime-saveable-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.ui", "ui-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.ui", "ui-geometry-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.ui", "ui-graphics-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.ui", "ui-text-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.ui", "ui-tooling-preview-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.ui", "ui-unit-desktop-1.12.1.jar"),
+    ("org.jetbrains.compose.ui", "ui-util-desktop-1.12.1.jar"),
+    ("org.jetbrains.kotlin", "kotlin-stdlib-2.4.20.jar"),
+    ("org.jetbrains.kotlinx", "atomicfu-jvm-0.28.0.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-coroutines-core-jvm-1.11.0.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-coroutines-jdk8-1.11.0.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-coroutines-slf4j-1.11.0.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-coroutines-swing-1.11.0.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-io-bytestring-jvm-0.9.1.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-io-core-jvm-0.9.1.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-serialization-core-jvm-1.11.0.jar"),
+    ("org.jetbrains.kotlinx", "kotlinx-serialization-json-jvm-1.11.0.jar"),
+    ("org.jetbrains.runtime", "jbr-api-1.9.0.jar"),
+    ("org.jetbrains.skiko", "skiko-awt-0.150.1.jar"),
+    ("org.jetbrains.skiko", "skiko-awt-runtime-linux-x64-0.150.1.jar"),
+    ("org.jspecify", "jspecify-1.0.0.jar"),
+    ("org.slf4j", "slf4j-api-2.0.19.jar"),
+    ("org.xerial", "sqlite-jdbc-3.53.4.0.jar"),
+}
+
 # Include reviewed notices only, even when building in a working checkout.
 NOTICES = (
     "Apache-2.0.txt",
@@ -117,13 +198,13 @@ def check_jdk():
 
 
 def reviewed_jars():
-    # Several groups publish the same artifact filename, e.g. runtime-desktop.
-    hashes = {}
+    hashes = {key: set() for key in DEPENDENCIES}
     metadata = ET.parse(ROOT / "gradle/verification-metadata.xml")
-    for artifact in metadata.iterfind(".//{*}artifact"):
-        name = artifact.attrib["name"]
-        if name.endswith(".jar"):
-            hashes.setdefault(name, set()).update(node.attrib["value"] for node in artifact.findall("{*}sha256"))
+    for component in metadata.iterfind(".//{*}component"):
+        for artifact in component.findall("{*}artifact"):
+            key = component.attrib["group"], artifact.attrib["name"]
+            if key in hashes:
+                hashes[key].update(node.attrib["value"] for node in artifact.findall("{*}sha256"))
     return hashes
 
 
@@ -146,7 +227,8 @@ def check_skiko(artifact, hashes):
 def skiko_stub():
     stubs = list(APP.glob("skiko-awt-runtime-linux-x64-*.jar"))
     if len(stubs) != 1:
-        raise ValueError(f"Expected one Skiko runtime stub, found {len(stubs)}")
+        expected = [name for _, name in DEPENDENCIES if name.startswith("skiko-awt-runtime-linux-x64-")]
+        raise ValueError(f"Expected one Skiko runtime stub for {expected}, found {sorted(p.name for p in stubs)}")
     return stubs[0]
 
 
@@ -155,10 +237,11 @@ def check_jars(jars, version, stub):
     # image, but cannot detect a compromised build producing both copies.
     outputs = {f"{name}-{version}.jar": ROOT / module / "build/libs" / f"{name}-{version}.jar"
                for module, name in (("app", "app-desktop"), ("core", "core-jvm"), ("desktopApp", "desktopApp"))}
-    hashes = reviewed_jars()
+    remaining = reviewed_jars()
     if jars.count(stub.name) != 1:
-        raise ValueError("Expected one Skiko runtime stub in classpath")
+        raise ValueError(f"Expected one Skiko runtime stub in classpath: {stub.name}")
     seen = set()
+    unexpected = []
     project = {}
     for jar in jars:
         # Compose's hex suffix has variable width. Only the original artifact
@@ -166,7 +249,11 @@ def check_jars(jars, version, stub):
         artifact = re.sub(r"-[0-9a-f]{16,32}\.jar$", ".jar", jar)
         path = APP / jar
         if jar == stub.name:
-            check_skiko(artifact, hashes.get(artifact, set()))
+            key = "org.jetbrains.skiko", artifact
+            if key not in remaining:
+                unexpected.append(jar)
+            else:
+                check_skiko(artifact, remaining.pop(key))
         elif artifact in outputs:
             output = outputs.pop(artifact)
             if not output.is_file() or digest(path) != digest(output):
@@ -174,12 +261,51 @@ def check_jars(jars, version, stub):
             project[artifact] = path
         else:
             checksum = digest(path)
-            if checksum not in hashes.get(artifact, set()) or (artifact, checksum) in seen:
-                raise ValueError(f"Unverified or duplicate dependency JAR {jar}")
+            if (artifact, checksum) in seen:
+                raise ValueError(f"Unexpected duplicate dependency JAR {jar}")
             seen.add((artifact, checksum))
+            matches = [key for key, hashes in remaining.items() if key[1] == artifact and checksum in hashes]
+            if len(matches) == 1:
+                del remaining[matches[0]]
+            else:
+                unexpected.append(jar)
+    problems = []
+    if remaining:
+        missing = sorted(f"{group}:{name}" for group, name in remaining)
+        problems.append(f"Missing dependency JARs {missing}")
+    if unexpected:
+        problems.append(f"Unexpected or unverified JARs {sorted(unexpected)}")
     if outputs:
-        raise ValueError(f"Missing project JARs {sorted(outputs)}")
+        problems.append(f"Missing project JARs {sorted(outputs)}")
+    if problems:
+        raise ValueError(". ".join(problems))
     return project[f"desktopApp-{version}.jar"]
+
+
+def launcher_config():
+    # Keep line endings intact. Temurin places the main JAR before the main class.
+    cfg = (APP / "desktopApp.cfg").read_bytes().decode("utf-8")
+    versions = re.findall(r"^java-options=-Djpackage\.app-version=(.*)$", cfg, re.M)
+    if len(versions) != 1 or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", versions[0]):
+        raise ValueError("Expected one numeric jpackage app-version (x.y.z) in desktopApp.cfg")
+    version = versions[0]
+    jars = re.findall(r"^app\.classpath=\$APPDIR/([\w.-]+\.jar)$", cfg, re.M)
+    if not jars or len(jars) != len(re.findall(r"^app\.classpath=", cfg, re.M)):
+        raise ValueError("Unexpected classpath entry in desktopApp.cfg")
+    expected = (
+        "[Application]\n"
+        f"app.classpath=$APPDIR/{jars[0]}\n"
+        "app.mainclass=org.infinilect.app.MainKt\n"
+        + "".join(f"app.classpath=$APPDIR/{jar}\n" for jar in jars[1:])
+        + "\n[JavaOptions]\n"
+        f"java-options=-Djpackage.app-version={version}\n"
+        "java-options=-Dcompose.application.resources.dir=$APPDIR/resources\n"
+        "java-options=-Dcompose.application.configure.swing.globals=true\n"
+        "java-options=-Dskiko.library.path=$APPDIR\n"
+    )
+    if cfg != expected:
+        raise ValueError("Unexpected launcher configuration in desktopApp.cfg")
+    return version, jars
 
 
 def inventory():
@@ -193,14 +319,7 @@ def inventory():
             actual.add(path.relative_to(IMAGE).as_posix())
     if not (APP / "resources").is_dir():
         raise ValueError("Missing lib/app/resources directory")
-    cfg = (APP / "desktopApp.cfg").read_text()
-    versions = re.findall(r"^java-options=-Djpackage\.app-version=(.*)$", cfg, re.M)
-    if len(versions) != 1 or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", versions[0]):
-        raise ValueError("Expected one numeric jpackage app-version (x.y.z)")
-    version = versions[0]
-    jars = re.findall(r"^app\.classpath=\$APPDIR/([\w.-]+\.jar)$", cfg, re.M)
-    if len(jars) != len(re.findall(r"^app\.classpath=", cfg, re.M)):
-        raise ValueError("Unexpected classpath entry outside the application JARs")
+    version, jars = launcher_config()
     stub = skiko_stub()
     files = {f"lib/app/{jar}" for jar in jars}
     files.update(("bin/desktopApp", "lib/libapplauncher.so", "lib/desktopApp.png",
@@ -208,7 +327,8 @@ def inventory():
                   "lib/app/libskiko-linux-x64.so", "lib/app/libskiko-linux-x64.so.sha256"))
     files.update(check_jdk())
     if actual != files:
-        raise ValueError(f"Image inventory mismatch {sorted(actual ^ files)}")
+        raise ValueError(f"Image inventory mismatch. Missing {sorted(files - actual)}. "
+                         f"Unexpected {sorted(actual - files)}")
     desktop = check_jars(jars, version, stub)
     icon = (ROOT / "desktopApp/src/main/resources/icons/book.png").read_bytes()
     with zipfile.ZipFile(desktop) as jar:
@@ -245,6 +365,31 @@ def omit_empty_skiko_jar(entries, temp):
     entries[cfg].write_text("".join(lines))
 
 
+def archive_report(archive):
+    # Compare PR merge builds with branch builds even though SOURCE records a
+    # different commit. GNU headers frame names, modes, types and payload sizes.
+    content = hashlib.sha256()
+    source = None
+    with tarfile.open(archive, "r:gz") as tar:
+        for member in tar:
+            if re.fullmatch(r"INFINILECT-[0-9]+\.[0-9]+\.[0-9]+-linux-x86_64/SOURCE", member.name):
+                if source is not None or not member.isfile():
+                    raise ValueError("Expected one regular SOURCE member")
+                source = tar.extractfile(member).read().decode("utf-8")
+                continue
+            content.update(member.tobuf(tarfile.GNU_FORMAT))
+            if member.isfile():
+                with tar.extractfile(member) as stream:
+                    while chunk := stream.read(1024 * 1024):
+                        content.update(chunk)
+    commit = re.match(r"INFINILECT corresponding source at commit ([0-9a-f]{40})\n", source or "")
+    jdk = re.search(r"^Temurin runtime source: .*/jdk-([0-9.]+\+[0-9]+)$", source or "", re.M)
+    if not commit or not jdk:
+        raise ValueError("Missing or invalid SOURCE provenance")
+    return (f"jdk=Temurin-{jdk[1]} commit={commit[1]} archive_sha256={digest(archive)} "
+            f"content_sha256_without_SOURCE={content.hexdigest()}")
+
+
 def main():
     source_text = source_info()
     version, entries = inventory()
@@ -278,7 +423,16 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", metavar="ARCHIVE", type=Path,
+                        help="report provenance and SHA-256 values for an existing archive without rebuilding")
+    args = parser.parse_args()
     try:
-        main()
-    except (ValueError, OSError, subprocess.CalledProcessError, zipfile.BadZipFile, KeyError) as error:
-        raise SystemExit(f"Cannot package Linux image: {error}") from None
+        if args.report:
+            print(archive_report(args.report))
+        else:
+            main()
+    except (ValueError, OSError, subprocess.CalledProcessError, zipfile.BadZipFile,
+            tarfile.TarError, KeyError) as error:
+        action = "inspect Linux archive" if args.report else "package Linux image"
+        raise SystemExit(f"Cannot {action}: {error}") from None

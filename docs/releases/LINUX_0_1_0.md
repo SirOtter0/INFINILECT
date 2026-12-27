@@ -34,17 +34,18 @@ Se inspeccionaron los ELF con readelf y ldd, incluyendo SQLite extraído del JAR
 | deb y rpm | Aplazados. Requieren herramientas, metadatos de dependencias y pruebas de instalación, actualización y desinstalación específicas. |
 | XBPS | Interesante para Void después de estabilizar dependencias y decidir la política de runtime. Faltan plantilla, pruebas de paquete y mantenimiento. |
 
-Archivo local `INFINILECT-0.1.0-linux-x86_64.tar.gz`, sin firma. El archivo de `09aea24` ocupa 86 437 811 bytes, SHA-256 `393ca177908f1db87e8ad985b681c44cde87ecaf708a61df1530e6ed7f1a4aed`. Dos clones en este host, con rutas, zonas horarias y umask distintos, dieron el mismo resultado. `SOURCE` contiene el commit, por lo que la suma de la revisión final se registra en la PR.
+Archivo local `INFINILECT-0.1.0-linux-x86_64.tar.gz`, sin firma. Para `c93fd8f` se compiló con Temurin 21.0.13.1+2 en dos clones del mismo equipo con rutas distintas. Uno usó `TZ=Asia/Tokyo` y umask `077`, el otro `TZ=America/Lima` y umask `022`. Coincidieron los dos SHA-256 y `cmp` confirmó la igualdad byte a byte (`evidencias/build/reproducibilidad-c93fd8f.txt`). Cada commit cambia `SOURCE`. La suma del archivo final se registra en la PR.
 
 El candidato anterior a la remediación tenía 208 archivos regulares y 75 JAR tras excluir el manifiesto residual. Se comprobaron classpath, runtime, metadatos del tar, licencias, rutas de desarrollo, perfiles, bases de datos, claves y patrones de secretos, también dentro de los JAR. Sin coincidencias sospechosas en ese análisis. Estas cifras y las mediciones de ejecución describen aquel candidato. El archivo cambia al incorporar los nuevos avisos y `SOURCE`.
 
 ### Controles del empaquetado
 
-- El empaquetador rechaza cambios en archivos bajo control de Git, incluidos los preparados para commit, y archivos sin seguimiento que Git no ignore. `SOURCE` identifica el commit, el repositorio y la forma de obtener el código. Para reproducir el archivo hay que compilar ese commit exacto en un checkout nuevo. Registrar el hash en una revisión posterior del informe, ya que cada commit cambia `SOURCE`.
-- De los 75 JAR, 72 coinciden con el SHA-256 del artefacto correspondiente en `gradle/verification-metadata.xml`. Se conservan las distintas huellas de nombres repetidos. Los otros tres se comparan con los JAR recién generados en `app`, `core` y `desktopApp`. Se confía en el checkout, el JDK y la compilación local. La comprobación de las copias propias no protege frente a una compilación comprometida.
+- El empaquetador rechaza cambios en archivos bajo control de Git, incluidos los preparados para commit, y archivos sin seguimiento que Git no ignore. `SOURCE` identifica el commit, el repositorio y la forma de obtener el código. Para reproducir el archivo hay que compilar ese commit exacto en un checkout nuevo.
+- `desktopApp.cfg` debe coincidir con la configuración prevista, incluida la posición de `app.mainclass=org.infinilect.app.MainKt` y el orden de las opciones de la JVM. Solo pueden variar las entradas del classpath y la versión numérica de la aplicación.
+- La lista revisada `DEPENDENCIES` de `tools/package_linux.py` exige el conjunto completo de dependencias de Linux por grupo y nombre de artefacto, incluido el JAR original de Skiko. Se rechazan ausencias, duplicados y añadidos aunque el classpath coincida con los archivos de la imagen. De los 75 JAR distribuidos, 72 se verifican con el SHA-256 del artefacto de su grupo en `gradle/verification-metadata.xml`. Los otros tres se comparan con los JAR recién generados en `app`, `core` y `desktopApp`. Se confía en el checkout, el JDK y la compilación local. La comprobación de las copias propias no protege frente a una compilación comprometida.
 - El JAR original de Skiko 0.150.1 en la caché debe coincidir con los metadatos de Gradle. Se contrasta su biblioteca con la de la imagen y con la suma adjunta. SHA-256 de la biblioteca auditada `10674295a4eb78232b97fb94c20a66687b8af8e4b512b1224dcf75f8e16cc030`.
 - Se repite `jlink` desde `JAVA_HOME` con los módulos y opciones de `createRuntimeImage` en un directorio temporal. Se comparan el resultado, el runtime intermedio y la imagen. Se cotejan ambos lanzadores con `jdk.jpackage.jmod`. El tar materializa los enlaces duros como archivos regulares independientes.
-- La CI de Ubuntu ejecuta las pruebas del empaquetador después de Gradle, genera el tar y comprueba su SHA-256. Conserva Temurin 21 con actualizaciones de mantenimiento y registra la compilación exacta. Para comparar sumas se requiere el mismo commit y las mismas herramientas, incluido el JDK.
+- La CI de Ubuntu ejecuta las pruebas del empaquetador después de Gradle, genera el tar y comprueba su SHA-256. Usa Temurin 21 con actualizaciones de mantenimiento. Para comparar archivos completos se requiere el mismo commit y las mismas herramientas, incluido el JDK.
 - El inventario de `third-party/` debe coincidir en ambos sentidos con la lista revisada. Se incluyen `LICENSE`, `THIRD_PARTY_NOTICES.md`, los textos de terceros y `lib/runtime/legal/`. Los [avisos de renderizado](../../THIRD_PARTY_NOTICES.md#native-rendering) identifican las revisiones de Skia y de sus componentes. En el binario Linux, `strings` mostró referencias genéricas a Vulkan, sin coincidencias con `VmaAllocator`, `vmaCreate`, `vk_mem_alloc` o `VulkanMemoryAllocator`. Tampoco se identificaron Brotli ni libgrapheme. Esta inspección tiene cobertura limitada.
 - En el ZIP de Windows v0.1.0 publicado, `strings` sobre `skiko-windows-x64.dll` encontró referencias a HarfBuzz, ICU 74, libpng 1.6.56, libjpeg-turbo 3.1.0, libwebp, zlib, Expat y Wuffs. Esta compilación usa DirectWrite. La búsqueda no encontró coincidencias para FreeType, DNG SDK ni PIEX. El análisis de cadenas no permite establecer un inventario completo ni demostrar ausencias. El ZIP carece de los avisos adicionales de los componentes identificados.
 - El APK de Android v0.1.0 publicado no contiene ninguna biblioteca Skiko. Su `libc++_shared.so` figura en los [avisos de Foxlet](../../third-party/foxlet-THIRD_PARTY_NOTICES.txt), en el apartado «LLVM libc++ runtime (Android NDK r29)».
@@ -52,6 +53,16 @@ El candidato anterior a la remediación tenía 208 archivos regulares y 75 JAR t
 Los artefactos publicados se mantienen intactos. Antes de redistribuir, revisar los avisos y la disponibilidad de las fuentes correspondientes al commit y al JDK. No se ha certificado el cumplimiento jurídico.
 
 El PNG del lanzador y el recurso del JAR coinciden con el icono oficial, SHA-256 `f2e7966210f18c555c1f5a62bee4f6354bb35ae51a86a7a4183a80d89c614d65`. Título X11 observado INFINILECT. No se instaló un archivo .desktop. No se garantiza el icono que decida mostrar cada gestor.
+
+### Comparación con la CI de Ubuntu
+
+En una PR, `actions/checkout` usa el commit de fusión temporal. Aunque el resto del paquete coincida con una compilación local de la rama, ese commit cambia `SOURCE` y el SHA-256 del archivo. El paso de empaquetado incorpora un aviso de GitHub Actions llamado `Linux portable archive` con la versión exacta de Temurin, el commit empaquetado y dos sumas. Desde la raíz del repositorio, este comando muestra los mismos datos para un archivo ya generado.
+
+```sh
+python3 -B tools/package_linux.py --report desktopApp/build/distributions/INFINILECT-0.1.0-linux-x86_64.tar.gz
+```
+
+`archive_sha256` identifica el tar.gz completo. Para comparar el contenido entre la rama y la fusión, comprobar la versión del JDK y contrastar `content_sha256_without_SOURCE`. Esta suma recorre el tar en orden y omite únicamente el `SOURCE` de la raíz del paquete. Incluye la cabecera GNU de cada entrada restante (nombre, tipo, permisos y tamaño, entre otros campos) y los bytes de cada archivo. La ejecución de `c93fd8f` es anterior al aviso. Queda pendiente la comparación entre equipos.
 
 ## Matriz de aceptación
 
@@ -66,7 +77,7 @@ La sesión física y el robot se mantuvieron separados. En la primera prueba el 
 | Temas e idiomas | Se capturó la interfaz clara y oscura y el cambio en vivo entre inglés, español y catalán. 599 cadenas, 3 plurales y 213 archivos Kotlin comprobados. |
 | Entrada | El robot navegó con Alt+2, Alt+3 y Alt+4 y desplazó TXT, EPUB y Ajustes con la rueda. Se vieron las barras. Falta confirmar por separado el teclado físico español con AltGr+2 y AltGr+3, arrastre de barras, pantalla completa y vuelta, icono del gestor y varios monitores. Las pruebas Compose solo simulan los eventos de teclado. |
 | Fuentes | El catálogo CC0 de Internet Archive devolvió resultados de Gersloot. El programa mostró la licencia CC0 de gmb-2015-93040 y se eligió TXT. Se descargaron 2566 bytes. Tras cerrar y abrir el candidato con Bubblewrap y red aislada (solo lo), Descargas permitió leer el aviso. La copia retenida tuvo SHA-256 `539795f30cc52103f6d2885b14afb669f57825201d2dabf1a2fee8f4ebb61e47`. |
-| Otras fuentes | La edición española de Wikisource comunicó exceso de peticiones. La comprobación posterior de la auditoría recibió HTTP 200. Se respetó el límite. Las comprobaciones de metadatos de en (Austen 72137) y ca (Verdaguer 3094) dieron 20 + 20 resultados cada una, con un ID repetido en inglés. No se exportaron EPUB. En dos búsquedas Gutenberg experimental no ofreció un enlace aceptado. El feed OPDS devolvió HTTP 200 con `search{?query}`. GutenbergUrls espera `search{?query,title,author}`. El contrato es compartido con Android, independiente del lanzador Linux. Queda para revisión específica sin relajar la validación. |
+| Otras fuentes | La edición española de Wikisource comunicó exceso de peticiones. Se respetó el límite. Las comprobaciones de metadatos de en (Austen 72137) y ca (Verdaguer 3094) dieron 20 + 20 resultados cada una, con un ID repetido en inglés. No se exportaron EPUB. En dos búsquedas Gutenberg experimental no ofreció un enlace aceptado. El feed OPDS devolvió HTTP 200 con `search{?query}`. GutenbergUrls espera `search{?query,title,author}`. El contrato es compartido con Android, independiente del lanzador Linux. Queda para revisión específica sin relajar la validación. |
 | Actualizador | Ajustes mostró 0.1.0, código 1. La comprobación manual estable no encontró versión posterior. No hubo instalación. |
 
 ## Mediciones locales
@@ -105,26 +116,34 @@ La prueba de ciclo de vida usa un perfil temporal, SQLite, preferencias, progres
 
 En Linux sin `DBUS_SESSION_BUS_ADDRESS`, libdbus puede iniciar un monitor `dbus-launch` que sobrevive al cierre de la ventana. Tras la salida 0 del lanzador, la prueba comprueba el ejecutable y los argumentos de autoarranque antes de solicitar la terminación de ese auxiliar. La sesión privada debe quedar vacía dentro del mismo plazo.
 
-### Mediciones de cierre del candidato final
+### Mediciones de cierre del candidato
 
-Medido por la auditoría sobre el archivo construido desde `09aea24`, extraído y ejecutado con su lanzador. Cada cierre se pide con `WM_DELETE_WINDOW` tras manejar la interfaz real con XTest. Las revisiones posteriores solo cambian este informe.
+La auditoría local probó el archivo de `09aea24`, extraído y ejecutado con su lanzador. Las revisiones posteriores solo cambian los controles de empaquetado, las pruebas y la documentación. La aplicación se mantiene sin cambios. En Linux se pidió el cierre con `WM_DELETE_WINDOW`. Los escenarios con XTest ejercitaron la interfaz real. La tabla mide el cierre, sin certificar el resultado de cada operación previa.
+
+La [ejecución 52021560154 de la CI](https://github.com/SirOtter0/INFINILECT/actions/runs/52021560154) de la PR en `c93fd8f` superó las pruebas y el empaquetado en Ubuntu y los diez cierres reales en cada plataforma. No se recopilaron tiempos individuales de la CI.
 
 | Entorno y operación previa | Intentos | Salidas 0 | Tiempo de cierre (s) | Bloqueos | Hijos supervivientes |
 |---|---:|---:|---:|---:|---:|
 | XWayland virtual, lectura e importación de TXT, EPUB, CBZ y PDF | 24 | 24 | 1,12–1,32 | 0 | 0 |
 | XWayland virtual, 8 aperturas de PDF por sesión (64 procesos PDF distintos) | 8 | 8 | 1,17–1,37 | 0 | 0 |
-| XWayland virtual, búsquedas, cancelación, lectura en red y descargas completas o interrumpidas | 18 | 18 | 1,17–1,52 | 0 | 0 |
+| XWayland virtual, búsquedas, cancelación, lectura en red y descargas | 18 | 18 | 1,17–1,52 | 0 | 0 |
 | XWayland virtual, cambios de tema y edición de biblioteca | 10 | 10 | 1,12–1,37 | 0 | 0 |
 | XWayland virtual, sin operación previa | 20 | 20 | 1,17–1,37 | 0 | 0 |
 | Servidor X11 sin gestor de ventanas (Xwayland rootful), incluida la salida del auxiliar `dbus-launch` | 15 | 15 | 4,20–4,39 | 0 | 0 |
 | GPU NVIDIA con salida virtual, 10 tras lectura, importación, descarga o tema y 10 sin operación previa | 20 | 20 | 1,07–1,47 | 0 | 0 |
-| Entorno de usuario Ubuntu 24.04 sobre el kernel anfitrión | 28 | 28 | 1,12–1,37 | 0 | 0 |
-| Ubuntu 24.04 con Xvfb y Windows Server 2022 | 10 + 10 | Ver la CI de la PR | | | |
+| Entorno de usuario Ubuntu 24.04 sobre el kernel anfitrión, serie inicial (`U1`, `U2`) | 28 | 28 | 1,12–1,37 | 0 | No medido |
+| Mismo entorno Ubuntu 24.04, sesión privada (`ubk1.cage.log`, `ubk2.cage.log`) | 24 | 24 | 1,16–1,36 | 0 | 0 |
+| CI, Ubuntu 24.04 con Xvfb | 10 | 10 | Sin recopilar | 0 | 0 |
+| CI, Windows Server 2022 | 10 | 10 | Sin recopilar | 0 | 0 |
 | Monitor físico, GNOME, KDE y Xorg | Sin ensayar | | | | |
 
-Además, el progreso de un EPUB y el tema cambiados justo antes de cerrar se conservaron al reabrir en 2 de 2 ensayos. Antes de cerrar solo había tres hilos no daemon: `main`, `AWT-Shutdown` y `AWT-EventQueue-0`. En el servidor X11 sin gestor, el candidato original se bloqueó en 2 de 10 cierres.
+En XWayland virtual y con la GPU NVIDIA, `drv.py` anotó los PID de los hijos directos justo antes de pedir el cierre y comprobó en `/proc` si seguían presentes 0,2 s después de salir el lanzador. El recuento solo cubre esos PID. En la serie inicial de Ubuntu no se midió la supervivencia de los hijos. En X11 sin gestor, en los 24 cierres posteriores de Ubuntu y en la CI de Linux, `tools/test_desktop_close.py` exigió que no quedara ningún proceso vivo en la sesión privada. En Windows se exigió que el Job Object que agrupa al lanzador y sus descendientes quedara sin procesos activos.
 
-El cierre tarda alrededor de 1,2 s porque AWT espera un segundo de inactividad desde que desaparece la última ventana. La ventana ya no es visible durante ese tiempo. En ese intervalo se procesan los eventos X11 tardíos. Con esos eventos retrasados y el manejador de errores retenido hasta tres segundos, la variante corregida terminó en 16 de 16 ensayos. También en 24 de 24 con la CPU saturada. La corrección amplía el margen y no elimina el defecto de AWT y libGLX. Queda un riesgo teórico, no reproducido, si el hilo X11 permanece más de un segundo sin ejecutarse justo antes de la salida.
+En la serie de red se confirmaron tres descargas. Dos habían terminado antes del cierre y una seguía en curso. En otros tres ensayos se pidió el cierre justo después de confirmar la descarga (`N3.cage.log` y capturas revisadas por Claude).
+
+El progreso de un EPUB y el tema cambiados justo antes de cerrar se conservaron al reabrir en 2 de 2 ensayos. En los volcados previos al cierre no se detectaron otros hilos no daemon aparte de los habituales `main`, `AWT-Shutdown` y `AWT-EventQueue-0`. En el servidor X11 sin gestor, el candidato original se bloqueó en 2 de 10 cierres.
+
+El cierre tarda alrededor de 1,2 s porque AWT espera un segundo de inactividad desde que desaparece la última ventana. La ventana ya no es visible durante ese tiempo. En ese intervalo se procesan los eventos X11 tardíos. Con esos eventos retrasados y el manejador de errores retenido unos 3,2 s por invocación, la variante corregida terminó en 16 de 16 ensayos. También en 24 de 24 bajo carga de CPU. La corrección amplía el margen y no elimina el defecto de AWT y libGLX. Queda un riesgo teórico, no reproducido, si el hilo X11 permanece más de un segundo sin ejecutarse justo antes de la salida.
 
 ## Revisión antes de publicar
 

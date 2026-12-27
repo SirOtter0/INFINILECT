@@ -52,8 +52,9 @@ jobs:
           grep '^IMPLEMENTOR_VERSION=' "$JAVA_HOME/release"
           python3 -B tools/test_package_linux.py -v
           python3 -B tools/package_linux.py
-          cd desktopApp/build/distributions
-          sha256sum --check INFINILECT-*-linux-x86_64.tar.gz.sha256
+          (cd desktopApp/build/distributions && sha256sum --check INFINILECT-*-linux-x86_64.tar.gz.sha256)
+          report=$(python3 -B tools/package_linux.py --report desktopApp/build/distributions/INFINILECT-*-linux-x86_64.tar.gz)
+          echo "::notice title=Linux portable archive::$report"
       - name: Close the portable Linux application ten times
         if: matrix.os == 'ubuntu-24.04'
         timeout-minutes: 8

@@ -158,6 +158,14 @@ exit 1
         self.other = self.write(app / "other-1.0.jar", b"other")
         record("example", "other", "1.0", self.other)
         jars.append(self.other)
+        self.sqlite = self.write(app / f"sqlite-jdbc-3.53.4.0-{'d' * 31}.jar", b"sqlite")
+        record("org.xerial", "sqlite-jdbc", "3.53.4.0", self.sqlite)
+        jars.append(self.sqlite)
+        # Gradle also verifies artifacts outside the Linux runtime classpath.
+        self.extra = self.write(root / "test-only-1.0.jar", b"test dependency")
+        record("example", "test-only", "1.0", self.extra)
+        self.unrelated = self.write(root / "runtime-desktop-1.0.jar", b"unrelated runtime")
+        record("unrelated", "runtime-desktop", "1.0", self.unrelated)
 
         skiko = "skiko-awt-runtime-linux-x64"
         cache = root / "gradle-home/caches/modules-2/files-2.1/org.jetbrains.skiko" / skiko / "0.150.1/key"
@@ -173,9 +181,25 @@ exit 1
             jar.writestr("META-INF/", b"")
             jar.writestr("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\n")
         jars.append(self.stub)
+        dependencies = patch.object(package_linux, "DEPENDENCIES", {
+            ("group0", "runtime-desktop-1.0.jar"),
+            ("group1", "runtime-desktop-1.0.jar"),
+            ("example", "other-1.0.jar"),
+            ("org.xerial", "sqlite-jdbc-3.53.4.0.jar"),
+            ("org.jetbrains.skiko", self.upstream.name),
+        })
+        dependencies.start()
+        self.addCleanup(dependencies.stop)
         self.cfg = app / "desktopApp.cfg"
-        self.cfg.write_text("".join(f"app.classpath=$APPDIR/{p.name}\n" for p in jars)
-                            + "java-options=-Djpackage.app-version=0.1.0\n")
+        self.cfg.write_text("[Application]\n"
+                            f"app.classpath=$APPDIR/{jars[0].name}\n"
+                            "app.mainclass=org.infinilect.app.MainKt\n"
+                            + "".join(f"app.classpath=$APPDIR/{p.name}\n" for p in jars[1:])
+                            + "\n[JavaOptions]\n"
+                            "java-options=-Djpackage.app-version=0.1.0\n"
+                            "java-options=-Dcompose.application.resources.dir=$APPDIR/resources\n"
+                            "java-options=-Dcompose.application.configure.swing.globals=true\n"
+                            "java-options=-Dskiko.library.path=$APPDIR\n")
         metadata = ('<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">'
                     '<components>' + "".join(artifacts) + '</components></verification-metadata>')
         self.write(root / "gradle/verification-metadata.xml", metadata.encode())
@@ -207,6 +231,35 @@ exit 1
             self.assertIn(self.commit, source)
             self.assertIn("https://github.com/SirOtter0/INFINILECT", source)
             self.assertIn("jdk-21.0.13.1+2", source)
+
+    def test_archive_report_excludes_only_top_level_source(self):
+        source = self.write(self.root / "source", package_linux.source_info().encode())
+        payload = self.write(self.root / "payload", b"one")
+        self.archive.parent.mkdir()
+
+        def report(name="lib/SOURCE"):
+            os.utime(payload, (12345, 12345))
+            with tarfile.open(self.archive, "w:gz") as tar:
+                tar.add(source, self.base + "/SOURCE")
+                tar.add(payload, self.base + "/" + name)
+            return dict(field.split("=") for field in package_linux.archive_report(self.archive).split())
+
+        first = report()
+        self.assertEqual(first["jdk"], "Temurin-21.0.13.1+2")
+        self.assertEqual(first["commit"], self.commit)
+        self.assertEqual(first["archive_sha256"], hashlib.sha256(self.archive.read_bytes()).hexdigest())
+        source.write_text(source.read_text().replace(self.commit, "f" * 40))
+        second = report()
+        self.assertEqual(second["commit"], "f" * 40)
+        self.assertNotEqual(second["archive_sha256"], first["archive_sha256"])
+        key = "content_sha256_without_SOURCE"
+        self.assertEqual(second[key], first[key])
+        self.assertNotEqual(report("lib/renamed")[key], first[key])
+        payload.chmod(0o700)
+        self.assertNotEqual(report()[key], first[key])
+        payload.chmod(0o600)
+        payload.write_bytes(b"two")
+        self.assertNotEqual(report()[key], first[key])
 
     def test_dirty_tracked_tree(self):
         with patch.dict(os.environ, FAKE_STATUS=" M LICENSE"):
@@ -283,6 +336,58 @@ exit 1
         self.dependency.write_bytes(first.read_bytes())
         with self.assertRaisesRegex(ValueError, "duplicate"):
             package_linux.inventory()
+
+    def test_missing_dependency_removed_from_classpath_too(self):
+        self.sqlite.unlink()
+        self.cfg.write_text(self.cfg.read_text().replace(f"app.classpath=$APPDIR/{self.sqlite.name}\n", ""))
+        with self.assertRaisesRegex(ValueError, r"Missing.*sqlite-jdbc-3\.53\.4\.0\.jar"):
+            package_linux.main()
+        self.assertFalse(self.archive.exists())
+
+    def test_extra_dependency_with_reviewed_hash(self):
+        shutil.copy(self.extra, self.app)
+        self.cfg.write_text(self.cfg.read_text().replace(
+            "\n[JavaOptions]", f"app.classpath=$APPDIR/{self.extra.name}\n\n[JavaOptions]"))
+        with self.assertRaisesRegex(ValueError, r"Unexpected.*test-only-1\.0\.jar"):
+            package_linux.main()
+        self.assertFalse(self.archive.exists())
+
+    def test_reviewed_same_named_artifact_from_unexpected_group(self):
+        self.dependency.write_bytes(self.unrelated.read_bytes())
+        with self.assertRaisesRegex(ValueError, r"Unexpected.*runtime-desktop-1\.0"):
+            package_linux.inventory()
+
+    def test_missing_one_of_two_same_named_dependencies(self):
+        self.dependency.unlink()
+        self.cfg.write_text(self.cfg.read_text().replace(f"app.classpath=$APPDIR/{self.dependency.name}\n", ""))
+        with self.assertRaisesRegex(ValueError, r"Missing.*group1:runtime-desktop-1\.0\.jar"):
+            package_linux.inventory()
+
+    def test_substitution_names_both_dependencies(self):
+        self.sqlite.unlink()
+        shutil.copy(self.extra, self.app)
+        self.cfg.write_text(self.cfg.read_text().replace(self.sqlite.name, self.extra.name))
+        message = r"Missing.*sqlite-jdbc-3\.53\.4\.0\.jar.*Unexpected.*test-only-1\.0\.jar"
+        with self.assertRaisesRegex(ValueError, message):
+            package_linux.inventory()
+
+    def test_modified_launcher_configuration(self):
+        cfg = self.cfg.read_bytes()
+        header, first, main, rest = cfg.split(b"\n", 3)
+        for change, edited in {
+            "main class": cfg.replace(b"org.infinilect.app.MainKt", b"evil.Main"),
+            "main class position": b"\n".join((header, main, first, rest)),
+            "agent": cfg + b"java-options=-javaagent:/tmp/x.jar\n",
+            "missing option": cfg.replace(b"java-options=-Dskiko.library.path=$APPDIR\n", b""),
+            "altered option": cfg.replace(b"globals=true", b"globals=false"),
+            "extra section": cfg + b"\n[Application]\n",
+            "line endings": cfg.replace(b"\n", b"\r\n"),
+        }.items():
+            with self.subTest(change=change):
+                self.cfg.write_bytes(edited)
+                with self.assertRaisesRegex(ValueError, r"desktopApp\.cfg"):
+                    package_linux.main()
+                self.assertFalse(self.archive.exists())
 
     def test_unexpected_classpath_entry(self):
         self.cfg.write_text(self.cfg.read_text() + "app.classpath=$APPDIR/../other.jar\n")
