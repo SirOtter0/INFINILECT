@@ -19,6 +19,9 @@ BUILD = ROOT / "desktopApp/build"
 IMAGE = BUILD / "compose/binaries/main/app/desktopApp"
 APP = IMAGE / "lib/app"
 
+EXECUTABLES = {"INFINILECT", "bin/desktopApp", "lib/libapplauncher.so",
+               "lib/runtime/lib/jexec", "lib/runtime/lib/jspawnhelper"}
+
 # Reviewed Linux runtime dependencies, including the upstream Skiko JAR.
 # Gradle verifies other platforms and build tools too. Review changes here
 # alongside NOTICES. Groups distinguish artifacts with identical filenames.
@@ -244,8 +247,6 @@ def check_jars(jars, version, stub):
     unexpected = []
     project = {}
     for jar in jars:
-        # Compose's hex suffix has variable width. Only the original artifact
-        # name and its reviewed SHA-256 identify a dependency.
         artifact = re.sub(r"-[0-9a-f]{16,32}\.jar$", ".jar", jar)
         path = APP / jar
         if jar == stub.name:
@@ -254,13 +255,15 @@ def check_jars(jars, version, stub):
                 unexpected.append(jar)
             else:
                 check_skiko(artifact, remaining.pop(key))
-        elif artifact in outputs:
+            continue
+        data = path.read_bytes()
+        checksum = hashlib.sha256(data).hexdigest()
+        if artifact in outputs:
             output = outputs.pop(artifact)
-            if not output.is_file() or digest(path) != digest(output):
+            if not output.is_file() or checksum != digest(output):
                 raise ValueError(f"Project JAR mismatch {jar}")
             project[artifact] = path
         else:
-            checksum = digest(path)
             if (artifact, checksum) in seen:
                 raise ValueError(f"Unexpected duplicate dependency JAR {jar}")
             seen.add((artifact, checksum))
@@ -269,6 +272,12 @@ def check_jars(jars, version, stub):
                 del remaining[matches[0]]
             else:
                 unexpected.append(jar)
+                continue
+        # Compose formats each byte without zero padding. MD5 is only for
+        # reproducing the filename after the SHA-256 check above.
+        suffix = "".join(f"{byte:x}" for byte in hashlib.md5(data, usedforsecurity=False).digest())
+        if jar != f"{artifact.removesuffix('.jar')}-{suffix}.jar":
+            raise ValueError(f"Unexpected Compose JAR name {jar}")
     problems = []
     if remaining:
         missing = sorted(f"{group}:{name}" for group, name in remaining)
@@ -339,8 +348,8 @@ def inventory():
             raise ValueError("Unexpected application icon")
     entries = {name: IMAGE / name for name in files}
     launcher = ROOT / "tools/INFINILECT"
-    if launcher.is_symlink() or not launcher.stat().st_mode & 0o111:
-        raise ValueError("Missing executable Linux launcher")
+    if launcher.is_symlink() or not launcher.is_file():
+        raise ValueError("Expected regular Linux launcher tools/INFINILECT")
     entries["INFINILECT"] = launcher
     notices = {path.name for path in (ROOT / "third-party").iterdir()}
     if notices != set(NOTICES):
@@ -349,6 +358,11 @@ def inventory():
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Invalid license or notice {path}")
         entries[path.relative_to(ROOT).as_posix()] = path
+    executable = {name for name, path in entries.items() if path.stat().st_mode & 0o111}
+    if EXECUTABLES - executable:
+        raise ValueError(f"Missing executable permission for {sorted(EXECUTABLES - executable)}")
+    if executable - EXECUTABLES:
+        raise ValueError(f"Unexpected executable permission for {sorted(executable - EXECUTABLES)}")
     return version, entries
 
 

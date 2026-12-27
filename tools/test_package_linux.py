@@ -70,6 +70,8 @@ class LinuxPackageTest(unittest.TestCase):
 class AppImageTest(unittest.TestCase):
     base = "INFINILECT-0.1.0-linux-x86_64"
     commit = "1234567890" * 4
+    executables = ("INFINILECT", "bin/desktopApp", "lib/libapplauncher.so",
+                   "lib/runtime/lib/jexec", "lib/runtime/lib/jspawnhelper")
 
     def write(self, path, data, mode=0o600):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -124,6 +126,8 @@ exit 1
         for directory in self.references:
             self.write(directory / "legal/java.base/LICENSE", b"license")
             self.write(directory / "lib/modules", b"modules")
+            for helper in ("jexec", "jspawnhelper"):
+                self.write(directory / "lib" / helper, helper.encode(), 0o700)
             self.write(directory / "release", b'JAVA_VERSION="21.0.13.1"\n')
         (jdk / "jmods").mkdir()
         with zipfile.ZipFile(jdk / "jmods/jdk.jpackage.jmod", "w") as jar:
@@ -132,6 +136,10 @@ exit 1
                 jar.writestr("classes/jdk/jpackage/internal/resources/" + src, src.encode())
                 self.write(image / dst, src.encode(), 0o700)
 
+        def compose_jar(stem, data):
+            suffix = "".join(f"{byte:x}" for byte in hashlib.md5(data, usedforsecurity=False).digest())
+            return self.write(app / f"{stem}-{suffix}.jar", data)
+
         jars = []
         for module, name in [("desktopApp", "desktopApp"), ("app", "app-desktop"), ("core", "core-jvm")]:
             output = root / module / "build/libs" / f"{name}-0.1.0.jar"
@@ -139,7 +147,7 @@ exit 1
             with zipfile.ZipFile(output, "w") as jar:
                 jar.writestr("icons/book.png", b"icon")
                 jar.writestr("module", name)
-            jars.append(shutil.copy(output, app / f"{output.stem}-{'a' * 31}.jar"))
+            jars.append(compose_jar(output.stem, output.read_bytes()))
         self.own = jars[1]
 
         artifacts = []
@@ -150,15 +158,15 @@ exit 1
                              f'<artifact name="{name}-{version}.jar"><sha256 value="{checksum}"/>'
                              '</artifact></component>')
 
-        for i, size in enumerate([28, 32]):
-            path = self.write(app / f"runtime-desktop-1.0-{'b' * size}.jar", bytes([i]))
+        for i, data in enumerate([b"\xea", b"\x04"]):  # 28- and 32-digit Compose suffixes
+            path = compose_jar("runtime-desktop-1.0", data)
             record(f"group{i}", "runtime-desktop", "1.0", path)
             jars.append(path)
-        self.dependency = path
-        self.other = self.write(app / "other-1.0.jar", b"other")
+        self.first_dependency, self.dependency = jars[-2:]
+        self.other = compose_jar("other-1.0", b"other")
         record("example", "other", "1.0", self.other)
         jars.append(self.other)
-        self.sqlite = self.write(app / f"sqlite-jdbc-3.53.4.0-{'d' * 31}.jar", b"sqlite")
+        self.sqlite = compose_jar("sqlite-jdbc-3.53.4.0", b"sqlite")
         record("org.xerial", "sqlite-jdbc", "3.53.4.0", self.sqlite)
         jars.append(self.sqlite)
         # Gradle also verifies artifacts outside the Linux runtime classpath.
@@ -209,10 +217,12 @@ exit 1
         self.assertEqual(self.archive.read_bytes()[4:8], bytes(4))
         with tarfile.open(self.archive) as tar:
             self.assertEqual(tar.getnames(), sorted(tar.getnames()))
+            self.assertEqual({m.name for m in tar if m.isfile() and m.mode & 0o111},
+                             {f"{self.base}/{name}" for name in self.executables})
             for member in tar:
                 self.assertEqual((member.uid, member.gid, member.mtime, member.uname, member.gname),
                                  (0, 0, 0, "", ""))
-                executable = member.name.endswith(("/INFINILECT", "/bin/desktopApp", "/libapplauncher.so"))
+                executable = member.name.removeprefix(self.base + "/") in self.executables
                 self.assertEqual(member.mode, 0o755 if executable or member.isdir() else 0o644, member.name)
             self.assertTrue(tar.getmember(self.base + "/lib/app/resources").isdir())
             self.assertNotIn(self.base + "/lib/app/" + self.stub.name, tar.getnames())
@@ -288,6 +298,46 @@ exit 1
             self.assertFalse(any(member.islnk() for member in tar))
         self.assertEqual(self.archive.read_bytes(), first)
 
+    def test_missing_execute_bit(self):
+        for name in self.executables:
+            with self.subTest(name=name):
+                path = (self.root / "tools" if name == "INFINILECT" else self.image) / name
+                path.chmod(0o644)
+                try:
+                    with self.assertRaisesRegex(ValueError, f"executable.*{name}"):
+                        package_linux.main()
+                    self.assertFalse(self.archive.exists())
+                finally:
+                    path.chmod(0o700)
+
+    def test_unexpected_execute_bit(self):
+        self.native.chmod(0o701)
+        with self.assertRaisesRegex(ValueError, "executable.*libskiko"):
+            package_linux.main()
+        self.assertFalse(self.archive.exists())
+
+    def test_launcher_must_be_a_regular_file(self):
+        launcher = self.root / "tools/INFINILECT"
+        launcher.unlink()
+        launcher.mkdir()
+        with self.assertRaisesRegex(ValueError, "INFINILECT"):
+            package_linux.main()
+        self.assertFalse(self.archive.exists())
+
+    def test_renamed_jar_matching_classpath(self):
+        cfg = self.cfg.read_text()
+        for jar in (self.own, self.sqlite):
+            for suffix in ("-" + "0" * 31, ""):
+                with self.subTest(jar=jar.name, suffix=suffix):
+                    renamed = jar.rename(self.app / (jar.stem.rsplit("-", 1)[0] + suffix + ".jar"))
+                    self.cfg.write_text(cfg.replace(jar.name, renamed.name))
+                    try:
+                        with self.assertRaisesRegex(ValueError, f"name.*{renamed.name}"):
+                            package_linux.main()
+                        self.assertFalse(self.archive.exists())
+                    finally:
+                        renamed.rename(jar)
+
     def test_extra_file(self):
         (self.app / "resources/key.pem").write_text("extra")
         with self.assertRaisesRegex(ValueError, "inventory"):
@@ -332,8 +382,7 @@ exit 1
             package_linux.inventory()
 
     def test_duplicate_dependency_in_place_of_same_named_artifact(self):
-        first = self.app / f"runtime-desktop-1.0-{'b' * 28}.jar"
-        self.dependency.write_bytes(first.read_bytes())
+        self.dependency.write_bytes(self.first_dependency.read_bytes())
         with self.assertRaisesRegex(ValueError, "duplicate"):
             package_linux.inventory()
 
