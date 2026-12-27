@@ -62,7 +62,11 @@ En una PR, `actions/checkout` usa el commit de fusión temporal. Aunque el resto
 python3 -B tools/package_linux.py --report desktopApp/build/distributions/INFINILECT-0.1.0-linux-x86_64.tar.gz
 ```
 
-`archive_sha256` identifica el tar.gz completo. Para comparar el contenido entre la rama y la fusión, comprobar la versión del JDK y contrastar `content_sha256_without_SOURCE`. Esta suma recorre el tar en orden y omite únicamente el `SOURCE` de la raíz del paquete. Incluye la cabecera GNU de cada entrada restante (nombre, tipo, permisos y tamaño, entre otros campos) y los bytes de cada archivo. La ejecución de `c93fd8f` es anterior al aviso. Queda pendiente la comparación entre equipos.
+`archive_sha256` identifica el tar.gz completo. Para comparar el contenido entre la rama y la fusión, comprobar la versión del JDK y contrastar `content_sha256_without_SOURCE`. Esta suma recorre el tar en orden y omite únicamente el `SOURCE` de la raíz del paquete. Incluye la cabecera GNU de cada entrada restante (nombre, tipo, permisos y tamaño, entre otros campos) y los bytes de cada archivo. La ejecución de `c93fd8f` es anterior al aviso.
+
+El JDK debe ser el mismo paquete, no solo la misma versión. El runner usa el `.deb` de Temurin de Adoptium y las compilaciones locales, su `tar.gz`. En 21.0.13.1+2, los runtimes generados con ambos solo difieren en las fechas internas de `lib/jrt-fs.jar`, cuyas clases coinciden. Con el `tar.gz`, el contenido sin `SOURCE` suma `1d5ac629d6852c95a3e82287313c9ac1c4873ee904d24076995cad7b531a9b0f`. Con el `.deb`, `f9f062bd57bdaaf2a2fa4edaa1a5e3b7651be5add41ce2f1ba42210b63bd48cb`.
+
+La auditoría compiló en el equipo local el commit de fusión `7bdc56150afe992059c7fa9495d4dceca57a2d1e` con el JDK del `.deb`. El archivo completo tuvo el mismo SHA-256 que publicó la [ejecución 52037137663 de la CI](https://github.com/SirOtter0/INFINILECT/actions/runs/52037137663), `d6e6830ced2bc70a93afdccebecdcb80a95b86bba7d10e5e6669e4148f6c04a5` (`evidencias/build/reproducibilidad-entre-equipos.txt`). El archivo de referencia se genera con el `tar.gz` oficial.
 
 ## Matriz de aceptación
 
@@ -120,7 +124,7 @@ En Linux sin `DBUS_SESSION_BUS_ADDRESS`, libdbus puede iniciar un monitor `dbus-
 
 La auditoría local extrajo cada archivo y ejecutó la aplicación con su lanzador. La fila de cierre durante una descarga corresponde a `66e0ec7` y las demás filas locales a `09aea24`. La aplicación no cambió entre ambas revisiones. En Linux se pidió el cierre con `WM_DELETE_WINDOW`. Los escenarios con XTest ejercitaron la interfaz real. La tabla mide el cierre, sin certificar el resultado de cada operación previa.
 
-La [ejecución 52021560154 de la CI](https://github.com/SirOtter0/INFINILECT/actions/runs/52021560154) de la PR en `c93fd8f` superó las pruebas y el empaquetado en Ubuntu y los diez cierres reales en cada plataforma. No se recopilaron tiempos individuales de la CI.
+La [ejecución 52021560154 de la CI](https://github.com/SirOtter0/INFINILECT/actions/runs/52021560154) de la PR en `c93fd8f` y la [52037137663](https://github.com/SirOtter0/INFINILECT/actions/runs/52037137663) en `66e0ec7` superaron las pruebas y el empaquetado en Ubuntu y diez cierres reales en cada plataforma. No se recopilaron tiempos individuales de la CI.
 
 | Entorno y operación previa | Intentos | Salidas 0 | Tiempo de cierre (s) | Bloqueos | Hijos supervivientes |
 |---|---:|---:|---:|---:|---:|
@@ -134,8 +138,8 @@ La [ejecución 52021560154 de la CI](https://github.com/SirOtter0/INFINILECT/act
 | GPU NVIDIA con salida virtual, 10 tras lectura, importación, descarga o tema y 10 sin operación previa | 20 | 20 | 1,07–1,47 | 0 | 0 |
 | Entorno de usuario Ubuntu 24.04 sobre el kernel anfitrión, serie inicial (`U1`, `U2`) | 28 | 28 | 1,12–1,37 | 0 | No medido |
 | Mismo entorno Ubuntu 24.04, sesión privada (`ubk1.cage.log`, `ubk2.cage.log`) | 24 | 24 | 1,16–1,36 | 0 | 0 |
-| CI, Ubuntu 24.04 con Xvfb | 10 | 10 | Sin recopilar | 0 | 0 |
-| CI, Windows Server 2022 | 10 | 10 | Sin recopilar | 0 | 0 |
+| CI, Ubuntu 24.04 con Xvfb, dos ejecuciones | 20 | 20 | Sin recopilar | 0 | 0 |
+| CI, Windows Server 2022, dos ejecuciones | 20 | 20 | Sin recopilar | 0 | 0 |
 | Monitor físico, GNOME, KDE y Xorg | Sin ensayar | | | | |
 
 En XWayland virtual y con la GPU NVIDIA, `drv.py` anotó los PID de los hijos directos justo antes de pedir el cierre y comprobó en `/proc` si seguían presentes 0,2 s después de salir el lanzador. El recuento solo cubre esos PID. En la serie inicial de Ubuntu no se midió la supervivencia de los hijos. En X11 sin gestor, en los 24 cierres posteriores de Ubuntu y en la CI de Linux, `tools/test_desktop_close.py` exigió que no quedara ningún proceso vivo en la sesión privada. En Windows se exigió que el Job Object que agrupa al lanzador y sus descendientes quedara sin procesos activos.
