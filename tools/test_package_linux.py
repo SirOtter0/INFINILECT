@@ -11,7 +11,8 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-import package_linux
+import package_desktop as package_linux
+from distribution import ANDROID_LICENSES, FONTS, ROOT, STRINGS, notices
 
 
 class LinuxPackageTest(unittest.TestCase):
@@ -68,7 +69,7 @@ class LinuxPackageTest(unittest.TestCase):
 
 
 class AppImageTest(unittest.TestCase):
-    base = "INFINILECT-0.1.0-linux-x86_64"
+    base = "INFINILECT-0.1.1-linux-x86_64"
     commit = "1234567890" * 4
     executables = ("INFINILECT", "bin/desktopApp", "lib/libapplauncher.so",
                    "lib/runtime/lib/jexec", "lib/runtime/lib/jspawnhelper")
@@ -91,13 +92,13 @@ class AppImageTest(unittest.TestCase):
         self.addCleanup(paths.stop)
         self.archive = build / "distributions" / (self.base + ".tar.gz")
         self.write(root / "tools/INFINILECT", b"script", 0o700)
-        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
-            self.write(root / name, b"notice")
-        for name in package_linux.NOTICES:
-            self.write(root / "third-party" / name, b"notice")
+        # Exercise the real notice classifications and pins, even in the fixture.
+        shutil.copyfile(ROOT / "LICENSE", root / "LICENSE")
+        for directory in ("third-party", "packaging", ANDROID_LICENSES):
+            shutil.copytree(ROOT / directory, root / directory)
         self.write(root / "desktopApp/src/main/resources/icons/book.png", b"icon")
         self.write(image / "lib/desktopApp.png", b"icon")
-        self.write(app / ".jpackage.xml", b"state")
+        self.write(app / ".jpackage.xml", package_linux.package_state())
         (app / "resources").mkdir(mode=0o700)
 
         # Only the external tool outputs are synthetic. Run the real inventory and tar writer.
@@ -113,7 +114,14 @@ case "$1" in
     *) exit 1 ;;
 esac
 """.encode(), 0o700)
-        self.write(jdk / "release", b'JAVA_VERSION="21.0.13.1"\nIMPLEMENTOR_VERSION="Temurin-21.0.13.1+2"\n')
+        self.write(jdk / "release", (
+            'JAVA_VERSION="21.0.13.1"\nIMPLEMENTOR_VERSION="Temurin-21.0.13.1+2"\n'
+            f'SOURCE=".:git:{package_linux.JDK_SOURCE[:12]}"\n'
+            f'BUILD_SOURCE="git:{package_linux.BUILD_SOURCE}"\n').encode())
+        legal = hashlib.sha256(b"license").hexdigest() + "  legal/java.base/LICENSE\n"
+        pins = patch.dict(package_linux.LEGAL_HASH, linux=hashlib.sha256(legal.encode()).hexdigest())
+        pins.start()
+        self.addCleanup(pins.stop)
         self.write(jdk / "bin/jlink", b"""#!/bin/sh
 while [ "$#" -gt 1 ]; do
     if [ "$1" = --output ]; then exec cp -R "$JAVA_HOME/reference" "$2"; fi
@@ -142,18 +150,28 @@ exit 1
 
         jars = []
         for module, name in [("desktopApp", "desktopApp"), ("app", "app-desktop"), ("core", "core-jvm")]:
-            output = root / module / "build/libs" / f"{name}-0.1.0.jar"
+            output = root / module / "build/libs" / f"{name}-0.1.1.jar"
             output.parent.mkdir(parents=True)
             with zipfile.ZipFile(output, "w") as jar:
-                jar.writestr("icons/book.png", b"icon")
-                jar.writestr("module", name)
+                jar.writestr("META-INF/MANIFEST.MF", b"manifest")
+                jar.writestr(f"META-INF/org.infinilect_{module}.kotlin_module", name)
+                if module == "desktopApp":
+                    jar.writestr("icons/book.png", b"icon")
+                if module == "app":
+                    for font in FONTS:
+                        jar.write(ROOT / "app/src/commonMain/composeResources/font" / Path(font).name, font)
+                    for resource in sorted(STRINGS):
+                        jar.writestr(resource, b"strings")
             jars.append(compose_jar(output.stem, output.read_bytes()))
         self.own = jars[1]
 
         artifacts = []
+        reviewed = ["scope\tcomponent\tartifact\tsha256\tterms"]
 
         def record(group, name, version, path):
             checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+            if group != "unrelated" and name != "test-only":
+                reviewed.append(f"desktop\t{group}:{name}:{version}\t{name}-{version}.jar\t{checksum}\tApache-2.0")
             artifacts.append(f'<component group="{group}" name="{name}" version="{version}">'
                              f'<artifact name="{name}-{version}.jar"><sha256 value="{checksum}"/>'
                              '</artifact></component>')
@@ -189,22 +207,14 @@ exit 1
             jar.writestr("META-INF/", b"")
             jar.writestr("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\n")
         jars.append(self.stub)
-        dependencies = patch.object(package_linux, "DEPENDENCIES", {
-            ("group0", "runtime-desktop-1.0.jar"),
-            ("group1", "runtime-desktop-1.0.jar"),
-            ("example", "other-1.0.jar"),
-            ("org.xerial", "sqlite-jdbc-3.53.4.0.jar"),
-            ("org.jetbrains.skiko", self.upstream.name),
-        })
-        dependencies.start()
-        self.addCleanup(dependencies.stop)
+        (root / "packaging/desktop-runtime.tsv").write_text("\n".join(reviewed) + "\n")
         self.cfg = app / "desktopApp.cfg"
         self.cfg.write_text("[Application]\n"
                             f"app.classpath=$APPDIR/{jars[0].name}\n"
                             "app.mainclass=org.infinilect.app.MainKt\n"
                             + "".join(f"app.classpath=$APPDIR/{p.name}\n" for p in jars[1:])
                             + "\n[JavaOptions]\n"
-                            "java-options=-Djpackage.app-version=0.1.0\n"
+                            "java-options=-Djpackage.app-version=0.1.1\n"
                             "java-options=-Dcompose.application.resources.dir=$APPDIR/resources\n"
                             "java-options=-Dcompose.application.configure.swing.globals=true\n"
                             "java-options=-Dskiko.library.path=$APPDIR\n")
@@ -229,8 +239,13 @@ exit 1
             cfg = tar.extractfile(self.base + "/lib/app/desktopApp.cfg").read()
             self.assertNotIn(self.stub.name.encode(), cfg)
             self.assertIn(self.dependency.name.encode(), cfg)
-            for name in package_linux.NOTICES:
-                self.assertIn(self.base + "/third-party/" + name, tar.getnames())
+            actual = {name.removeprefix(self.base + "/") for name in tar.getnames()}
+            expected = {name for name in notices(self.root, "linux") if name.startswith("third-party/")}
+            self.assertEqual(expected, {name for name in actual if name.startswith("third-party/")})
+            self.assertIn("THIRD_PARTY_NOTICES.md", actual)
+            self.assertIn("COMPONENTS.tsv", actual)
+            self.assertIn("third-party/piex-LICENSE.txt", actual)
+            self.assertNotIn("third-party/junit-license.txt", actual)
         self.assertEqual(self.archive.with_suffix(".gz.sha256").read_text(),
                          f"{hashlib.sha256(self.archive.read_bytes()).hexdigest()}  {self.archive.name}\n")
 
@@ -290,9 +305,9 @@ exit 1
     def test_hard_links(self):
         package_linux.main()
         first = self.archive.read_bytes()
-        notice = self.root / "THIRD_PARTY_NOTICES.md"
+        notice = self.root / "third-party/wuffs-LICENSE.txt"
         notice.unlink()
-        notice.hardlink_to(self.root / "LICENSE")
+        notice.hardlink_to(self.root / "third-party/Apache-2.0.txt")
         package_linux.main()
         with tarfile.open(self.archive) as tar:
             self.assertFalse(any(member.islnk() for member in tar))
@@ -492,11 +507,27 @@ exit 1
         with self.assertRaisesRegex(ValueError, "Apache-2.0"):
             package_linux.inventory()
 
+    def test_modified_nonempty_notice(self):
+        notice = self.root / "third-party/harfbuzz-COPYING.txt"
+        notice.write_bytes(b"copyright removed")
+        with self.assertRaisesRegex(ValueError, "harfbuzz-COPYING"):
+            package_linux.inventory()
+
+    def test_added_data_in_package_state(self):
+        (self.app / ".jpackage.xml").write_bytes(b"<extra>unreviewed data</extra>")
+        with self.assertRaisesRegex(ValueError, "jpackage.xml"):
+            package_linux.inventory()
+
+    def test_skiko_sidecar_cannot_carry_other_bytes(self):
+        self.sidecar.write_bytes(self.sidecar.read_bytes() + b"\n" * 100)
+        with self.assertRaisesRegex(ValueError, "Skiko"):
+            package_linux.inventory()
+
     def test_invalid_version(self):
         cfg = self.cfg.read_text()
-        for version in ("0.2.0-rc1", "unknown", ""):
+        for version in ("0.1.0", "0.2.0-rc1", "unknown", ""):
             with self.subTest(version=version):
-                self.cfg.write_text(cfg.replace("app-version=0.1.0", "app-version=" + version))
+                self.cfg.write_text(cfg.replace("app-version=0.1.1", "app-version=" + version))
                 with self.assertRaisesRegex(ValueError, "version"):
                     package_linux.inventory()
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
@@ -15,8 +16,8 @@ android {
         applicationId = "org.infinilect.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = project.version.toString()
     }
     buildFeatures { compose = true }
     // Debug uses the upstream prebuilt path library unchanged; no native build/NDK.
@@ -129,4 +130,73 @@ tasks.register("verifyDebugLanguageResources") {
             }
         }
     }
+}
+
+// Share the reviewed texts with Desktop. Generate into build/, never copy
+// checkout directories or developer files into the APK.
+abstract class DistributionNotices : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val notices: ConfigurableFileCollection
+    @get:Input abstract val revision: Property<String>
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val dir = assets.dir("licenses").get().asFile
+        dir.mkdirs()
+        notices.forEach { it.copyTo(dir.resolve(it.name), overwrite = true) }
+        dir.resolve("SOURCE").writeText(revision.get() + "\n")
+    }
+}
+
+val distributionNotices = tasks.register<DistributionNotices>("distributionNotices") {
+    notices.from(rootProject.files(
+        "LICENSE", "packaging/android-runtime.tsv", "third-party/Apache-2.0.txt",
+        "third-party/slf4j-license.txt", "third-party/IbarraRealNova-OFL-1.1.txt",
+        "third-party/SofiaSans-OFL-1.1.txt",
+    ))
+    // A source archive without Git metadata can still be built locally.
+    val head = if (!rootProject.file(".git").exists()) providers.provider { "" } else providers.exec {
+        workingDir(rootProject.projectDir)
+        commandLine("git", "rev-parse", "--verify", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText
+    revision.set(head.map { sha ->
+        if (sha.trim().matches(Regex("[0-9a-f]{40}")))
+            "https://github.com/SirOtter0/INFINILECT/tree/" + sha.trim()
+        else "Local build from a source snapshot. See https://github.com/SirOtter0/INFINILECT"
+    })
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets!!.addGeneratedSourceDirectory(distributionNotices, DistributionNotices::assets)
+}
+
+// Match the raw runtime artifacts before merging AARs and dexing. A new
+// artifact must be reviewed even if Gradle already trusts it for host tests.
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val external = variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { it !is org.gradle.api.artifacts.component.ProjectComponentIdentifier }
+    }.artifacts
+    val reviewed = rootProject.file("packaging/android-runtime.tsv")
+    val verify = tasks.register("verifyReleaseRuntimeInputs") {
+        group = "verification"
+        inputs.files(external.artifactFiles)
+        inputs.file(reviewed)
+        val artifacts = external.resolvedArtifacts
+        doLast {
+            val expected = reviewed.readLines().drop(1).map { line ->
+                line.split('\t').subList(1, 4).joinToString("\t")
+            }
+            val actual = artifacts.get().map { artifact ->
+                val checksum = MessageDigest.getInstance("SHA-256")
+                    .digest(artifact.file.readBytes()).joinToString("") { "%02x".format(it) }
+                listOf(artifact.id.componentIdentifier.displayName, artifact.file.name, checksum).joinToString("\t")
+            }.toSet()
+            check(expected.size == actual.size && expected.toSet() == actual) {
+                "Review release inputs and licenses. Missing ${expected - actual}. Unexpected ${actual - expected.toSet()}."
+            }
+            logger.lifecycle("Verified ${actual.size} Android release inputs including Foxlet")
+        }
+    }
+    tasks.matching { it.name == "assembleRelease" || it.name == "check" }.configureEach { dependsOn(verify) }
 }

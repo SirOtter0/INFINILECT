@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Check the unsigned release APK against the reviewed payload and SDK tools."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import zipfile
+
+from distribution import (CODE, FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
+                          digest, digest_stream, notices, reviewed_artifacts, write_inventory)
+
+DEFAULT_APK = ROOT / "androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk"
+GENERATED = {"AndroidManifest.xml", "resources.arsc", "classes.dex", "classes2.dex", "classes3.dex",
+             "assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm", "META-INF/version-control-info.textproto"}
+
+
+def elf_loads(data):
+    """Report each PT_LOAD. ZIP alignment alone cannot test the ELF segments."""
+    if data[:4] != b"\x7fELF" or data[4:6] not in (b"\x01\x01", b"\x02\x01"):
+        raise ValueError("Expected little-endian ELF")
+    wide = data[4] == 2
+    offset = struct.unpack_from("<Q" if wide else "<I", data, 32 if wide else 28)[0]
+    size, count = struct.unpack_from("<HH", data, 54 if wide else 42)
+    layout = struct.Struct("<II6Q" if wide else "<8I")
+    if size != layout.size or offset + size * count > len(data):
+        raise ValueError("Invalid ELF program header table")
+    loads = []
+    for i in range(count):
+        fields = layout.unpack_from(data, offset + i * size)
+        if fields[0] == 1:
+            file_offset, address = fields[2:4] if wide else fields[1:3]
+            align = fields[-1]
+            if align < 16384 or align & (align - 1) or (file_offset - address) % align:
+                raise ValueError(f"Unaligned PT_LOAD {i}")
+            loads.append(align)
+    if not loads:
+        raise ValueError("Missing PT_LOAD")
+    return loads
+
+
+def expected_payload(revision):
+    reviewed_artifacts(ROOT, "android")
+    expected = {}
+    manifest = ROOT / "packaging/android-payload.sha256"
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        sha, name = line.split("  ", 1)
+        if name in expected or not re.fullmatch("[a-f0-9]{64}", sha):
+            raise ValueError(f"Invalid Android payload review {name}")
+        expected[name] = sha
+    expected.update({"assets/" + name: sha for name, sha in FONTS.items()})
+    for path in list(notices(ROOT, "android").values()) + [ROOT / "packaging/android-runtime.tsv"]:
+        expected["assets/licenses/" + path.name] = digest(path)
+    expected["assets/licenses/SOURCE"] = hashlib.sha256(f"{REPO}/tree/{revision}\n".encode()).hexdigest()
+    prepared = ROOT / "app/build/generated/compose/resourceGenerator/preparedResources/commonMain"
+    for name in STRINGS:
+        expected["assets/" + name] = digest(prepared / "composeResources" / Path(name).parent.name / Path(name).name)
+    return expected
+
+
+def check_entries(apk, expected):
+    checksums = {}
+    with zipfile.ZipFile(apk) as archive:
+        if archive.comment:
+            raise ValueError("Unexpected APK comment")
+        with apk.open("rb") as stream:
+            stream.seek(archive.start_dir - 16)
+            if stream.read(16) == b"APK Sig Block 42":
+                raise ValueError("Expected unsigned APK")
+        compare_names("APK", archive.namelist(), set(expected) | GENERATED)
+        for item in archive.infolist():
+            name = item.filename
+            if (name in checksums or item.is_dir() or stat.S_ISLNK(item.external_attr >> 16)
+                    or name != item.orig_filename or item.comment or item.flag_bits & 1 or not item.file_size):
+                raise ValueError(f"Invalid or duplicate APK member {name}")
+            with archive.open(item) as stream:
+                checksums[name] = digest_stream(stream)
+            if name in expected and checksums[name] != expected[name]:
+                raise ValueError(f"APK checksum mismatch {name}")
+            if name.endswith(".so"):
+                print(f"{name} PT_LOAD alignments {elf_loads(archive.read(item))}")
+        # A stale User-Agent is otherwise easy to miss in a multi-DEX release.
+        agents = {match for n in checksums if n.endswith(".dex")
+                  for match in re.findall(rb"INFINILECT/([0-9]+\.[0-9]+\.[0-9]+) \(\+https://github.com/SirOtter0/INFINILECT/issues\)", archive.read(n))}
+        if agents != {VERSION.encode()}:
+            raise ValueError(f"Unexpected catalog User-Agent versions {agents}")
+    return checksums
+
+
+def check_sdk(apk):
+    home = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if not home:
+        raise ValueError("Set ANDROID_HOME to the Android SDK")
+    tools = Path(home) / "build-tools/37.0.0"
+    exe = ".exe" if os.name == "nt" else ""
+    badging = subprocess.check_output([tools / ("aapt2" + exe), "dump", "badging", apk]).decode("utf-8")
+    identity = f"package: name='org.infinilect.app' versionCode='{CODE}' versionName='{VERSION}'"
+    if (not badging.startswith(identity + " ") or "application-debuggable" in badging or
+            "minSdkVersion:'26'" not in badging or "targetSdkVersion:'37'" not in badging or
+            "android.permission.REQUEST_INSTALL_PACKAGES" in badging):
+        raise ValueError("Unexpected release package, version, API, debuggability or install permission")
+    print(identity)
+    subprocess.run([tools / ("zipalign" + exe), "-c", "-P", "16", "4", apk], check=True)
+
+
+def main(apk, stage):
+    revision = commit(ROOT)
+    checksums = check_entries(apk, expected_payload(revision))
+    check_sdk(apk)
+    checksum = digest(apk)
+    if apk.resolve() != DEFAULT_APK.resolve() and digest(DEFAULT_APK) != checksum:
+        raise ValueError("APK differs from this build, including generated files or ZIP metadata")
+    if stage:
+        output = ROOT / "androidApp/build/distributions"
+        output.mkdir(exist_ok=True)
+        target = output / f"INFINILECT-{VERSION}-code{CODE}-UNSIGNED.apk"
+        shutil.copyfile(apk, target)
+        if digest(target) != checksum:
+            raise ValueError("Staged APK differs from build")
+        write_inventory(target.with_suffix(".apk.files.sha256"), checksums)
+        write_inventory(target.with_suffix(".apk.sha256"), {target.name: checksum})
+    print(f"Verified {len(checksums)} files. Unsigned APK SHA-256 {checksum}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path, nargs="?", default=DEFAULT_APK)
+    parser.add_argument("--stage", action="store_true", help="copy verified APK and inventories to build/distributions")
+    args = parser.parse_args()
+    try:
+        main(args.apk, args.stage)
+    except (ValueError, KeyError, OSError, zipfile.BadZipFile, subprocess.CalledProcessError, struct.error) as error:
+        raise SystemExit(f"Cannot verify APK: {error}") from None

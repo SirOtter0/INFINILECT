@@ -17,3 +17,6 @@ Thumbs.db
 # Local collection database and SQLite sidecars (never repository data)
 infinilect-collections.sqlite
 infinilect-collections.sqlite-*
+
+# Python packaging tools
+/tools/__pycache__/
