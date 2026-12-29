@@ -1,5 +1,7 @@
 # Android / Desktop resolved dependency graphs
 
+For 0.1.1 use the [distribution review](releases/V0_1_1_DISTRIBUTION.md) and its [Android](../packaging/android-runtime.tsv) and [Desktop](../packaging/desktop-runtime.tsv) inventories. The sections below document earlier snapshots and decisions.
+
 
 ## PR #33 — HTTP cancellation correction, 20 October 2026
 

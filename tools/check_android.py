@@ -12,7 +12,7 @@ import subprocess
 import zipfile
 
 from distribution import (CODE, FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
-                          digest, digest_stream, notices, reviewed_artifacts, write_inventory)
+                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, write_inventory)
 
 BUILD = ROOT / "androidApp/build"
 DEFAULT_APK = BUILD / "outputs/apk/release/androidApp-release-unsigned.apk"
@@ -55,9 +55,8 @@ def expected_payload(revision):
     for path in list(notices(ROOT, "android").values()) + [ROOT / "packaging/android-runtime.tsv"]:
         expected["assets/licenses/" + path.name] = digest(path)
     expected["assets/licenses/SOURCE"] = hashlib.sha256(f"{REPO}/tree/{revision}\n".encode()).hexdigest()
-    prepared = ROOT / "app/build/generated/compose/resourceGenerator/preparedResources/commonMain"
     for name in STRINGS:
-        expected["assets/" + name] = digest(prepared / "composeResources" / Path(name).parent.name / Path(name).name)
+        expected["assets/" + name] = digest(prepared_string(ROOT, name))
     # These bytes vary with the revision. Compare them with the outputs of
     # the preceding AGP tasks, before packaging. Revisit paths on AGP upgrades.
     intermediates = BUILD / "intermediates"
@@ -79,24 +78,44 @@ def expected_payload(revision):
     return expected
 
 
+def check_container(apk, archive):
+    """AGP emits a single, unsigned ZIP32 stream with zero alignment padding.
+
+    zipfile permits prefixed executables, trailing bytes and gaps between
+    entries. Reject these before staging, including an APK signing block.
+    """
+    with apk.open("rb") as stream:
+        end = 0
+        for item in sorted(archive.infolist(), key=lambda entry: entry.header_offset):
+            if item.header_offset != end or item.flag_bits or item.extra or item.comment:
+                raise ValueError(f"Unexpected APK container data at {item.filename}")
+            stream.seek(end + 26)  # Name and extra lengths in the local file header.
+            name, padding = struct.unpack("<HH", stream.read(4))
+            stream.seek(name, os.SEEK_CUR)
+            if any(stream.read(padding)):
+                raise ValueError(f"Unexpected APK container padding at {item.filename}")
+            end = stream.tell() + item.compress_size
+        stream.seek(-22, os.SEEK_END)
+        footer = stream.tell()
+        signature, disk, start, entries, total, size, offset, comment = struct.unpack("<4s4H2IH", stream.read(22))
+        if (signature != b"PK\x05\x06" or disk or start or comment or entries != total or total != len(archive.infolist())
+                or end != archive.start_dir or end != offset or offset + size != footer):
+            raise ValueError("Unexpected APK container data or signature, expected unsigned AGP output")
+
+
 def check_entries(apk, expected):
     checksums = {}
     with zipfile.ZipFile(apk) as archive:
-        if archive.comment:
-            raise ValueError("Unexpected APK comment")
-        with apk.open("rb") as stream:
-            stream.seek(archive.start_dir - 16)
-            if stream.read(16) == b"APK Sig Block 42":
-                raise ValueError("Expected unsigned APK")
+        check_container(apk, archive)
         compare_names("APK", archive.namelist(), expected)
         for item in archive.infolist():
             name = item.filename
             if (name in checksums or item.is_dir() or stat.S_ISLNK(item.external_attr >> 16)
-                    or name != item.orig_filename or item.comment or item.flag_bits & 1 or not item.file_size):
+                    or name != item.orig_filename or not item.file_size):
                 raise ValueError(f"Invalid or duplicate APK member {name}")
             with archive.open(item) as stream:
                 checksums[name] = digest_stream(stream)
-            if name in expected and checksums[name] != expected[name]:
+            if checksums[name] != expected[name]:
                 raise ValueError(f"APK checksum mismatch {name}")
             if name.endswith(".so"):
                 print(f"{name} PT_LOAD alignments {elf_loads(archive.read(item))}")

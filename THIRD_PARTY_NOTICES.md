@@ -1,55 +1,93 @@
 # Third-party notices
 
-## Linux x86_64 portable image — 0.1.0
+## Release inputs for 0.1.1
 
-The archive's `SOURCE` identifies the INFINILECT commit and gives the checkout
-commands. The repository links below point to project documentation. For the
-matching revision, read those paths in that checkout.
+The [distribution review](docs/releases/V0_1_1_DISTRIBUTION.md) distinguishes
+what is packaged from build tools, host tests, optional downloads and system
+services. The [Desktop](packaging/desktop-runtime.tsv) and
+[Android](packaging/android-runtime.tsv) tables pin coordinates, filenames,
+SHA-256 and terms. [Notice scopes](packaging/notices.tsv) determine which
+texts accompany each build. Historical dependency notes follow the current
+inventory. They describe the revisions stated in those sections.
 
-The desktop classpath includes [JetBrains Runtime API](https://github.com/JetBrains/JetBrainsRuntimeApi)
-(`org.jetbrains.runtime:jbr-api:1.9.0`) and [JSpecify](https://github.com/jspecify/jspecify)
-(`org.jspecify:jspecify:1.0.0`). Both Maven POMs declare
-[Apache-2.0](third-party/Apache-2.0.txt).
+* The Windows ZIP and Linux tar contain the common [Desktop index](packaging/desktop.md)
+  followed by the matching [Windows](packaging/windows.md) or
+  [Linux](packaging/linux.md) section, `COMPONENTS.tsv`, `LICENSE`,
+  `SOURCE` and the applicable `third-party/` files. `SOURCE` links the exact
+  application and JDK revisions and build instructions. Keep each runtime's
+  `legal/` directory intact.
+* Android includes a [separate index](androidApp/src/main/assets/licenses/THIRD_PARTY_NOTICES.md),
+  the [transport and data notices](androidApp/src/main/assets/licenses/network-transport-NOTICE.txt),
+  both font licenses, SLF4J MIT, Apache-2.0, GPLv3, input inventory and source
+  revision in `assets/licenses/`. The original Foxlet notices are inside
+  `io/github/yinvoker/foxlet/licenses/`. See the [Foxlet source](third-party/foxlet-SOURCE.txt).
+* The JVM libraries include [JetBrains Runtime API](https://github.com/JetBrains/JetBrainsRuntimeApi)
+  1.9.0 and [JSpecify](https://github.com/jspecify/jspecify) 1.0.0 on
+  Desktop. Their Maven POMs declare [Apache-2.0](third-party/Apache-2.0.txt).
+  Keep the original contents of all retained JARs, including individual
+  META-INF license and notice files.
 
-The reduced Eclipse Temurin 21 runtime includes OpenJDK code under GPLv2 with
-the Classpath Exception. See `lib/runtime/legal/java.base/LICENSE`,
-`ADDITIONAL_LICENSE_INFO` in the same directory and the notices for each
-module under `lib/runtime/legal/`. The source repository is
-[adoptium/jdk21u](https://github.com/adoptium/jdk21u). The audited JDK build
-is `jdk-21.0.13.1+2`. For each archive, `SOURCE` records the tag derived from
-`IMPLEMENTOR_VERSION` in the build JDK's `release` file. The reduced
-`lib/runtime/release` retains only the Java version and module list.
+The reduced Eclipse Temurin 21.0.13.1+2 runtime includes OpenJDK under GPLv2
+with the Classpath Exception where specified, assembly terms and separate
+notices for incorporated works. See the [vendor notice](third-party/temurin-NOTICE.txt),
+`java.base/LICENSE`, `ADDITIONAL_LICENSE_INFO` and `ASSEMBLY_EXCEPTION`
+in `runtime/legal/` on Windows or `lib/runtime/legal/` on Linux.
+The full JDK's `release` file identifies
+[OpenJDK source](https://github.com/adoptium/jdk21u/tree/8799347eca78943c35c07c3b1842df37f0467f11)
+and [build scripts](https://github.com/adoptium/temurin-build/tree/8d9fd6fa96e5066571a13823b07c2934e5958d8b).
+The reduced `release` contains its Java version and module list.
+The [source archive](https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk-sources_21.0.13.1_2.tar.gz)
+has SHA-256 `427e3eaec042f61c93258b5a42c86f3ddbad45a2ba95132dd4a3e3c07414bc8c`.
 
 ### Native rendering
 
-Skiko 0.150.1 ([Apache-2.0](third-party/skiko-LICENSE.txt)) supplies
-`libskiko-linux-x64.so` in `org.jetbrains.skiko:skiko-awt-runtime-linux-x64`.
-It includes Skia `m150-1f14f1166a` ([license](third-party/skia-license.txt)).
-The table links the local texts to the revisions pinned in Skia's `DEPS`.
-The inventory uses the Linux build flags in `build-pack.py` and inspection
-of the native library. The JDK's own copies have separate module notices.
+[Skiko 0.150.1](https://github.com/JetBrains/skiko/tree/3956e988e6e93eaf1ee985d725049443e7845807)
+([Apache-2.0](third-party/skiko-LICENSE.txt)) supplies `skiko-windows-x64.dll`
+or `libskiko-linux-x64.so`. It includes [Skia m150-1f14f1166a](https://github.com/JetBrains/skia/tree/1f14f1166a847cb0e148f981600bf1e3e6ca6e46)
+([license](third-party/skia-license.txt)). The table links texts to pinned
+[DEPS](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/DEPS).
+See [build.py](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/tools/skia_release/build.py),
+[GN defaults](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/gn/skia.gni)
+and [compiled targets](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/BUILD.gn).
+The JDK's own copies of font, image and Unicode libraries have separate notices.
 
 Portions of this software are copyright © 1996–2026 The FreeType Project (https://freetype.org). All rights reserved.
 This software is based in part on the work of the FreeType Team.
-FreeType is included under the FreeType License (FTL).
+Skiko for Linux includes FreeType under the FreeType License (FTL).
 
 This software is based in part on the work of the Independent JPEG Group.
 
-This product includes DNG technology under license by Adobe Systems Incorporated.
+Linux only. This product includes DNG technology under license by Adobe Systems Incorporated.
 
-| Component | Texts in the archive | Upstream files at pinned revisions |
+| Desktop component | Texts in the archive | Upstream files at pinned revisions |
 | --- | --- | --- |
-| FreeType | [freetype-LICENSE.txt](third-party/freetype-LICENSE.txt), [freetype-FTL.txt](third-party/freetype-FTL.txt), [freetype-BDF.txt](third-party/freetype-BDF.txt), [freetype-PCF.txt](third-party/freetype-PCF.txt) | [LICENSE.TXT](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/LICENSE.TXT), [docs/FTL.TXT](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/docs/FTL.TXT), [src/bdf/README](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/src/bdf/README), [src/pcf/README](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/src/pcf/README) |
-| HarfBuzz | [harfbuzz-COPYING.txt](third-party/harfbuzz-COPYING.txt) | [COPYING](https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/COPYING) |
-| ICU 74 | [icu-LICENSE.txt](third-party/icu-LICENSE.txt) | [LICENSE](https://chromium.googlesource.com/chromium/deps/icu.git/+/364118a1d9da24bb5b770ac3d762ac144d6da5a4/LICENSE) |
+| FreeType 2.14.2 (Linux) | [Index](third-party/freetype-LICENSE.txt), [FTL](third-party/freetype-FTL.txt), [hash code](third-party/freetype-fthash.txt), [gzip zlib 1.3.1](third-party/freetype-zlib.txt) | [LICENSE.TXT](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/LICENSE.TXT), [FTL](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/docs/FTL.TXT), [fthash.c](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/src/base/fthash.c), [fthash.h](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/include/freetype/internal/fthash.h), [gzip/zlib.h](https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/src/gzip/zlib.h) |
+| HarfBuzz 13.1.0 | [harfbuzz-COPYING.txt](third-party/harfbuzz-COPYING.txt) | [COPYING](https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/COPYING) |
+| ICU 74.2 | [icu-LICENSE.txt](third-party/icu-LICENSE.txt) | [LICENSE](https://chromium.googlesource.com/chromium/deps/icu.git/+/364118a1d9da24bb5b770ac3d762ac144d6da5a4/LICENSE) |
 | libpng 1.6.56 | [libpng-LICENSE.txt](third-party/libpng-LICENSE.txt) | [LICENSE](https://skia.googlesource.com/third_party/libpng.git/+/d5515b5b8be3901aac04e5bd8bd5c89f287bcd33/LICENSE) |
 | libjpeg-turbo 3.1.0 | [libjpeg-turbo-LICENSE.txt](third-party/libjpeg-turbo-LICENSE.txt), [libjpeg-turbo-README.ijg.txt](third-party/libjpeg-turbo-README.ijg.txt) | [LICENSE.md](https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/LICENSE.md), [README.ijg](https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/README.ijg) |
-| libwebp | [COPYING followed by PATENTS](third-party/libwebp-COPYING-PATENTS.txt) | [COPYING](https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/COPYING), [PATENTS](https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/PATENTS) |
-| Expat | [expat-COPYING.txt](third-party/expat-COPYING.txt) | [COPYING](https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/6154446fccefbf3ca644894f598969113b0c7bcd/COPYING) |
-| zlib | [zlib-LICENSE.txt](third-party/zlib-LICENSE.txt) | [LICENSE](https://chromium.googlesource.com/chromium/src/third_party/zlib/+/646b7f569718921d7d4b5b8e22572ff6c76f2596/LICENSE) |
-| Wuffs | [wuffs-LICENSE.txt](third-party/wuffs-LICENSE.txt) | [LICENSE](https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git/+/e3f919ccfe3ef542cfc983a82146070258fb57f8/LICENSE) |
-| DNG SDK | [dng_sdk-LICENSE.txt](third-party/dng_sdk-LICENSE.txt), [dng_sdk-NOTICE.txt](third-party/dng_sdk-NOTICE.txt) | [LICENSE](https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/LICENSE), [NOTICE](https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/NOTICE) |
-| PIEX | [piex-LICENSE.txt](third-party/piex-LICENSE.txt) | [LICENSE](https://android.googlesource.com/platform/external/piex.git/+/bb217acdca1cc0c16b704669dd6f91a1b509c406/LICENSE) |
+| libwebp 1.4.0 | [COPYING followed by PATENTS](third-party/libwebp-COPYING-PATENTS.txt) | [COPYING](https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/COPYING), [PATENTS](https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/PATENTS) |
+| Expat 2.7.4 | [expat-COPYING.txt](third-party/expat-COPYING.txt) | [COPYING](https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/6154446fccefbf3ca644894f598969113b0c7bcd/COPYING) |
+| Chromium zlib 1.3.0.1-motley | [zlib-LICENSE.txt](third-party/zlib-LICENSE.txt) | [LICENSE](https://chromium.googlesource.com/chromium/src/third_party/zlib/+/646b7f569718921d7d4b5b8e22572ff6c76f2596/LICENSE) |
+| Wuffs 0.3.3+3399.20230408 | [wuffs-LICENSE.txt](third-party/wuffs-LICENSE.txt) | [LICENSE](https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git/+/e3f919ccfe3ef542cfc983a82146070258fb57f8/LICENSE) |
+| Adobe DNG SDK 1.4, patched (Linux) | [dng_sdk-LICENSE.txt](third-party/dng_sdk-LICENSE.txt), [dng_sdk-NOTICE.txt](third-party/dng_sdk-NOTICE.txt) | [LICENSE](https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/LICENSE), [NOTICE](https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/NOTICE) |
+| PIEX (Linux) | [piex-LICENSE.txt](third-party/piex-LICENSE.txt) | [LICENSE](https://android.googlesource.com/platform/external/piex.git/+/bb217acdca1cc0c16b704669dd6f91a1b509c406/LICENSE) |
+| Chromium optimizations | [BSD](third-party/chromium-LICENSE.txt) | [LICENSE](https://chromium.googlesource.com/chromium/src/+/7636853e2bf04107418813a47acb90c50a6fef34/LICENSE), [SIMD code](https://chromium.googlesource.com/chromium/src/third_party/zlib/+/646b7f569718921d7d4b5b8e22572ff6c76f2596/adler32_simd.c) |
+| Skia configuration headers | [BSD](third-party/skia-config-LICENSE.txt) | [HarfBuzz](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/third_party/harfbuzz/LICENSE), [Expat](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/third_party/expat/LICENSE) |
+| D3D12 Memory Allocator (Windows) | [AMD MIT](third-party/d3d12ma-LICENSE.txt) | [LICENSE](https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator/blob/169895d529dfce00390a20e69c2f516066fe7a3b/LICENSE.txt) |
+| SPIRV-Cross and HLSL (Windows) | [Apache-2.0](third-party/Apache-2.0.txt) | [Arm](https://github.com/KhronosGroup/SPIRV-Cross/blob/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/spirv_cross.hpp), [Robert Konrad](https://github.com/KhronosGroup/SPIRV-Cross/blob/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/spirv_hlsl.cpp) |
+| Khronos headers (Windows) | [Notices and MIT terms](third-party/khronos-SPIRV.txt) | [Skia SPIR-V](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/src/sksl/spirv.h), [GLSL](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/src/sksl/GLSL.std.450.h), [SPIRV-Cross SPIR-V](https://github.com/KhronosGroup/SPIRV-Cross/blob/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/spirv.hpp), [GLSL](https://github.com/KhronosGroup/SPIRV-Cross/blob/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/GLSL.std.450.h) |
+
+The BDF and PCF README files kept from #49 are references. The pin for
+the compiled FreeType hash functions uses their own copyright and permission block.
+Windows uses DirectWrite. Its separate [ICU data](https://chromium.googlesource.com/chromium/deps/icu.git/+/364118a1d9da24bb5b770ac3d762ac144d6da5a4/common/icudtl.dat)
+is embedded in the Linux library. The earlier public Windows archive lacks
+the newly assembled native credits. Its published bytes are unchanged.
+
+## Earlier reviews and supporting references
+
+The historical sections below include build and test dependencies. Use the
+0.1.1 input tables and platform notices above for current redistribution.
 
 ## Android HTTP body cancellation — PR #33
 
@@ -78,7 +116,7 @@ that exact binary hash. Its notice, source information and full MPL-2.0 text are
 included in the APK asset.
 Data terms remain MPL-2.0 in the GPLv3 larger work; no data is relabeled Apache.
 
-The Android debug APK ships [attributions and full Apache-2.0/MPL-2.0 texts](https://github.com/SirOtter0/INFINILECT/blob/main/androidApp/src/main/assets/licenses/network-transport-NOTICE.txt).
+The Android release and debug APKs ship [attributions and full Apache-2.0/MPL-2.0 texts](https://github.com/SirOtter0/INFINILECT/blob/main/androidApp/src/main/assets/licenses/network-transport-NOTICE.txt).
 No upstream source code is copied into the implementation. The existing AndroidX
 Startup provider gains OkHttp's platform/context initializer from its AAR; no new
 runtime permission is needed (INTERNET already existed). See the
@@ -105,7 +143,7 @@ resources in APKs. The checked SDK corresponds to source commit
 
 Models are separately [MPL-2.0](third-party/mozilla-translation-models-LICENSE.txt),
 confirmed by [Mozilla](https://github.com/mozilla/translations/issues/1434#issuecomment-4734030816).
-Only explicitly requested, hash-pinned English↔Spanish models are downloaded into
+Only explicitly requested, hash-pinned English↔Spanish and English↔Catalan models are downloaded into
 private storage; no weights, book files or ML Kit are bundled. Model licenses are
 not inferred from the wrapper license. INFINILECT stays GPL-3.0-or-later; MPL
 source/notice obligations are retained. See [architecture and evidence](https://github.com/SirOtter0/INFINILECT/blob/main/docs/EPUB_TRANSLATION.md).
@@ -119,8 +157,8 @@ Its required upstream runtime graph includes `pdfbox-io:3.0.8`, `fontbox:3.0.8`
 and `commons-logging:1.4.0` (Apache-2.0). No optional JBIG2/JPEG2000 or Bouncy Castle
 modules are requested. Actual resolved graph/build evidence is separate from POM declarations.
 
-Retained tagged upstream [PDFBox license](third-party/pdfbox-LICENSE.txt) includes
-legacy PDFBox/FontBox and Adobe font/metrics/CMap terms as well as Apache-2.0;
+The license from the released 3.0.8 JAR, [PDFBox license](third-party/pdfbox-LICENSE.txt) includes
+Liberation Sans Regular 2.1.5 (SIL OFL 1.1), legacy PDFBox/FontBox, Adobe font/metrics/CMap terms and Apache-2.0.
 [PDFBox NOTICE](third-party/pdfbox-NOTICE.txt) and
 [Commons Logging NOTICE](third-party/commons-logging-NOTICE.txt) are retained.
 Source copies normalize trailing whitespace only. Distributable JARs must retain
@@ -144,7 +182,7 @@ notices still apply. No dependency version or upstream license changes.
 This verification artifact is not a release or native installer; perform the
 artifact-specific notice audit below before distributing a release.
 
-## Current PR #11 correction — 2026-10-04
+## PR #11 correction — 2026-10-04
 
 Gutenberg now uses shared OPDS2 JSON via already-declared
 kotlinx.serialization-json 1.11.0 (Apache-2.0), on both Android and Desktop.

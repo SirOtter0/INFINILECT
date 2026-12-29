@@ -16,6 +16,8 @@ Una hoja por combinación de dispositivo, sistema y SHA-256 del artefacto. Regis
 
 ## Windows
 
+Para v0.1.1 iniciar el ensayo con los archivos publicados de v0.1.0 y el perfil sintético descrito arriba. Comparar el perfil antes y después del cambio de carpeta. Comprobar diez cierres normales adicionales del ZIP extraído, también con un PDF abierto y durante una operación cancelable. Verificar procesos residuales, persistencia al reiniciar y restauración en una cuenta de prueba. Registrar por separado Windows 11 físico y el servidor de CI.
+
 Usar una cuenta de Windows dedicada, un directorio de extracción nuevo y datos sintéticos. Registrar versión de Windows, CPU, RAM, antivirus, unidad de almacenamiento y versión del ejecutable. Conservar la distribución validada anterior y copiar con la aplicación cerrada los datos del perfil de prueba antes del ensayo.
 
 | Caso | Evidencia esperada |
@@ -28,3 +30,11 @@ Usar una cuenta de Windows dedicada, un directorio de extracción nuevo y datos 
 | Retirada | Esta entrega es portátil. Cerrar y retirar únicamente la carpeta extraída en la cuenta de prueba; volver a extraer, iniciar y verificar que los datos del perfil siguen presentes. Un futuro instalador requiere su propia prueba. |
 
 Bloquear publicación ante pérdida de datos, firma incompatible, permiso inesperado, instalación automática o fallo de lectura reproducible. Revisar latencias y riesgos residuales con el responsable antes de autorizar un release.
+
+## Linux x86_64 con glibc
+
+**NO-GO** hasta completar la aceptación física del candidato. Conservar como antecedente el [registro de Void y la regresión de cierre](LINUX_0_1_0.md). Repetir con el lanzador `INFINILECT` extraído y anotar distribución, compositor, sesión, controlador, GPU, escala y rutas XDG. Verificar en la sesión habitual y con GNOME y KDE, además de X11 y Wayland con XWayland donde corresponda.
+
+- Probar redimensionado, escalado, menús, bordes y selección de archivos. Comprobar el teclado físico español, atajos, ratón, desplazamiento y barras en los cuatro lectores.
+- Repetir diez ciclos de apertura y cierre de ventana por entorno, en frío y con estado. Incluir PDF y una descarga cancelada. Anotar bloqueos, estado de salida y procesos residuales.
+- Reabrir tras extraer en otra carpeta, comparar un perfil sintético con biblioteca y descargas, probar modo sin conexión, restauración, temas e idiomas. Registrar latencia, memoria y límites del equipo. Las pruebas virtuales y las de una compilación anterior deben figurar por separado.

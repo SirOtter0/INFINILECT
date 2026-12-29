@@ -12,7 +12,7 @@ from unittest.mock import patch
 import zipfile
 
 import package_desktop as package_linux
-from distribution import ANDROID_LICENSES, FONTS, ROOT, STRINGS, notices
+from distribution import ANDROID_LICENSES, FONTS, ROOT, STRINGS, notices, prepared_string
 
 
 class LinuxPackageTest(unittest.TestCase):
@@ -162,6 +162,7 @@ exit 1
                         jar.write(ROOT / "app/src/commonMain/composeResources/font" / Path(font).name, font)
                     for resource in sorted(STRINGS):
                         jar.writestr(resource, b"strings")
+                        self.write(prepared_string(root, resource), b"strings")
             jars.append(compose_jar(output.stem, output.read_bytes()))
         self.own = jars[1]
 
@@ -508,6 +509,11 @@ exit 1
     def test_missing_notice(self):
         (self.root / "third-party/Apache-2.0.txt").unlink()
         with self.assertRaisesRegex(ValueError, "Apache-2.0"):
+            package_linux.inventory()
+
+    def test_mismatched_packaged_language_resource(self):
+        prepared_string(self.root, sorted(STRINGS)[0]).write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "language resource"):
             package_linux.inventory()
 
     def test_modified_nonempty_notice(self):

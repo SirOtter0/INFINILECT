@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Portable archive policy tests plus opt-in experiments on actual build results."""
+import hashlib
 from pathlib import Path
 import re
 import stat
@@ -46,11 +47,12 @@ class ReviewTest(unittest.TestCase):
                 self.assertTrue({"LICENSE", "IbarraRealNova-OFL-1.1.txt", "SofiaSans-OFL-1.1.txt",
                                  "Apache-2.0.txt", "slf4j-license.txt"} <= names)
                 self.assertFalse({"hamcrest-license.txt", "junit-license.txt", "kxml2-MIT.txt"} & names)
-                self.assertEqual(platform == "windows", "d3d12ma-LICENSE.txt" in names)
+                for name in ("d3d12ma-LICENSE.txt", "khronos-SPIRV.txt"):
+                    self.assertEqual(platform == "windows", name in names)
                 for name in ("freetype-FTL.txt", "freetype-fthash.txt", "freetype-zlib.txt",
                              "dng_sdk-NOTICE.txt", "piex-LICENSE.txt"):
                     self.assertEqual(platform == "linux", name in names)
-                for name in ("skia-license.txt", "harfbuzz-COPYING.txt", "temurin-NOTICE.txt",
+                for name in ("skia-license.txt", "skia-config-LICENSE.txt", "harfbuzz-COPYING.txt", "temurin-NOTICE.txt",
                              "icu-LICENSE.txt", "chromium-LICENSE.txt", "libpng-LICENSE.txt",
                              "expat-COPYING.txt", "libjpeg-turbo-LICENSE.txt", "libwebp-COPYING-PATENTS.txt",
                              "wuffs-LICENSE.txt", "zlib-LICENSE.txt", "pdfbox-NOTICE.txt"):
@@ -131,6 +133,18 @@ class ZipTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "metadata|duplicate|comment"):
                     self.verify()
 
+    def test_android_rejects_unlisted_container_data(self):
+        agent = f"INFINILECT/{VERSION} (+https://github.com/SirOtter0/INFINILECT/issues)"
+        with zipfile.ZipFile(self.archive, "w") as out:
+            out.writestr("classes.dex", agent)
+        original = self.archive.read_bytes()
+        expected = {"classes.dex": hashlib.sha256(agent.encode()).hexdigest()}
+        self.assertEqual(android.check_entries(self.archive, expected), expected)
+        for data in (b"prefix" + original, original + b"trailing data"):
+            self.archive.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "APK container"):
+                android.check_entries(self.archive, expected)
+
 
 @unittest.skipUnless(REAL, "use --artifacts after building Desktop and Android release")
 class RealMutationTest(unittest.TestCase):
@@ -167,6 +181,10 @@ class RealMutationTest(unittest.TestCase):
         android.check_entries(android.DEFAULT_APK, expected)
         with tempfile.TemporaryDirectory() as temp, zipfile.ZipFile(android.DEFAULT_APK) as source:
             target = Path(temp) / "mutation.apk"
+            target.write_bytes(android.DEFAULT_APK.read_bytes() + b"unreviewed data")
+            with self.assertRaisesRegex(ValueError, "APK container") as caught:
+                android.check_entries(target, expected)
+            print("Rejected APK", caught.exception)
             for name, operation in (("assets/licenses/SofiaSans-OFL-1.1.txt", "remove"),
                                     ("assets/licenses/slf4j-license.txt", "change"),
                                     ("lib/arm64-v8a/libfoxlet.so", "change"),

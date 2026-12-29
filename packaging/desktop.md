@@ -33,6 +33,9 @@ Skiko 0.150.1 ([Apache-2.0](third-party/skiko-LICENSE.txt)) supplies
 under its [BSD-style license](third-party/skia-license.txt).
 The revisions are pinned in [DEPS](https://github.com/JetBrains/skia/blob/1f14f1166a847cb0e148f981600bf1e3e6ca6e46/DEPS).
 
+Skia provides [configuration headers](third-party/skia-config-LICENSE.txt)
+for HarfBuzz and Expat, Copyright (c) 2021 Google Inc.
+
 This software is based in part on the work of the Independent JPEG Group.
 
 | Component | Texts |
@@ -54,11 +57,14 @@ Copyright (C) 2013 Intel Corporation. All rights reserved.
 
 ## Java runtime
 
-This distribution includes a reduced Eclipse Temurin 21 runtime.
+This distribution includes a reduced Eclipse Temurin 21.0.13.1+2 runtime.
 See the [Temurin notice](third-party/temurin-NOTICE.txt) and the bundled
 module notices, including GPLv2, the Classpath Exception where stated,
 the Assembly Exception and the licenses for code incorporated into OpenJDK.
 These cover the JDK's own versions of font and image libraries separately.
+The Public Suffix List in the runtime is available under MPL-2.0. The
+java.base/public_suffix.md notice identifies its
+[editable source](https://github.com/publicsuffix/list/blob/823beb1425def931c8b0b170a6bc33b424c3f9b0/public_suffix_list.dat).
 
 Portions of this software are copyright © 1996–2026 The FreeType Project
 (https://freetype.org). All rights reserved.

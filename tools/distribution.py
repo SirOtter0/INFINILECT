@@ -21,6 +21,11 @@ STRINGS = {RESOURCES + f"{locale}/{name}.commonMain.cvr"
 ANDROID_LICENSES = Path("androidApp/src/main/assets/licenses")
 
 
+def prepared_string(root, name):
+    resources = root / "app/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources"
+    return resources / name.removeprefix(RESOURCES)
+
+
 def digest_stream(stream):
     result = hashlib.sha256()
     while chunk := stream.read(1024 * 1024):

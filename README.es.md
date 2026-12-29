@@ -13,6 +13,8 @@ Importa archivos propios o busca publicaciones disponibles legalmente en los cat
 
 **v0.1.0 es la primera versión pública.** Android requiere API 26 (Android 8.0) o posterior. La distribución portátil para Windows x64 se ha probado a mano en Windows 11. Ubuntu y Windows Server pasan las pruebas y el empaquetado automatizados. Todavía no hay descarga para Linux y macOS sigue sin validar.
 
+**[v0.1.1 está en preparación](docs/releases/V0_1_1_RELEASE_NOTES.md).** Actualiza los avisos de licencia e incluye la corrección del cierre de Desktop. La APK sin firmar y el archivo de prueba de Linux son solo para revisión.
+
 ## Lectura y organización
 
 <picture>
@@ -61,7 +63,7 @@ INFINILECT guarda la biblioteca en el dispositivo y no aloja un catálogo de pub
 
 ## Instalación o compilación
 
-Consulta [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) para ver los archivos publicados. La [guía de instalación](docs/INSTALLATION.md) explica la disponibilidad, la verificación y la compatibilidad de las actualizaciones. Para compilar, usa JDK 21, el wrapper de Gradle del repositorio y, para Android, la plataforma SDK 37 y Build Tools 37.0.0.
+Consulta [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) para ver los archivos publicados. La [guía de instalación](docs/INSTALLATION.md) explica la disponibilidad, la verificación y la compatibilidad de las actualizaciones. Para compilar, usa JDK 21, el wrapper de Gradle del repositorio y, para Android, la plataforma SDK 37.0 y Build Tools 36.0.0 y 37.0.0. Los paquetes portátiles requieren la versión de Temurin indicada en la guía.
 
 ## Proyecto
 

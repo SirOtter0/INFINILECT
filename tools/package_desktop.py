@@ -16,7 +16,7 @@ import tempfile
 import zipfile
 
 from distribution import (FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
-                          digest, digest_stream, notices, reviewed_artifacts, write_inventory)
+                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, write_inventory)
 
 WINDOWS = platform.system() == "Windows"
 SYSTEM = "windows" if WINDOWS else "linux"
@@ -169,6 +169,9 @@ def check_project_resources(path, module):
         resources = {name for name in names if not re.fullmatch(r"org/infinilect/[\w$/-]+\.class", name)}
         compare_names(f"Project resources {module}", resources, allowed)
         if module == "app":
+            for name in STRINGS:
+                if jar.read(name) != prepared_string(ROOT, name).read_bytes():
+                    raise ValueError(f"Unexpected language resource {name}")
             for name, checksum in FONTS.items():
                 if hashlib.sha256(jar.read(name)).hexdigest() != checksum:
                     raise ValueError(f"Unexpected font {name}")

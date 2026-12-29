@@ -1,6 +1,6 @@
 # Roadmap
 
-The v0.1.0 feature freeze leaves physical acceptance and release readiness as the immediate priorities. The roadmap records areas to investigate and dependencies to resolve. Scope and timing depend on evidence and contributor capacity.
+The first public release is v0.1.0. The v0.1.1 maintenance work covers distribution notices, Desktop stability and upgrade verification. Linux still needs physical acceptance. The roadmap records areas to investigate and dependencies to resolve. Scope and timing depend on evidence and contributor capacity.
 
 ## Available today
 

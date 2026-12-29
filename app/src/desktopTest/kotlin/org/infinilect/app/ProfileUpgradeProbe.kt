@@ -9,6 +9,7 @@ import org.infinilect.app.downloads.*
 import org.infinilect.app.imports.*
 import org.infinilect.app.progress.*
 import org.infinilect.app.reader.epub.*
+import org.infinilect.app.reader.pdf.smallPdf
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
 
@@ -45,16 +46,32 @@ object ProfileUpgradeProbe {
         val progress = FileReadingProgressStore(progressPath)
         val db = SqlCollectionsStore({ desktopCollectionsDriver(desktopCollectionsFile(progressPath)) })
         val source = OfflineFixtureSource()
-        val formats = listOf(PublicationFormat.TEXT, PublicationFormat.EPUB, PublicationFormat.CBZ, PublicationFormat.PDF)
-        val books = formats.map { source.add(it) }
-        val text = books.first()
+        val text = source.add(PublicationFormat.TEXT)
+        val book = source.add(PublicationFormat.EPUB)
+        val comic = source.add(PublicationFormat.CBZ)
+        val pdf = source.add(PublicationFormat.PDF, bytes = smallPdf(count = 4))
+        val books = listOf(text, book, comic, pdf)
         val snapshot = PublicationSnapshot.from(text)
-        val owner = OfflineFixtureOwner(sandbox.resolve("work"), source)
+        val owner = OfflineFixtureOwner(sandbox.resolve("work"), source, realPdf = true)
         val downloads = FileOfflineDownloads(profile.resolve(OFFLINE_DIRECTORY), listOf(source), owner.validator)
         val imports = FileLocalPublicationSource(profile.resolve(IMPORT_DIRECTORY_NAME), owner.text, owner.epub, owner.pages)
-        fun position(offset: Long) = ReadingProgress(
-            ReadingProgressId(text.id, text.resources.single().key, PublicationFormat.TEXT),
-            ReadingLocator.Text(offset, 50), offset / 50.0, 100 + offset)
+        fun positions(advanced: Boolean): List<ReadingProgress> {
+            val content = source.data.getValue(text.id).second.decodeToString()
+            val length = content.codePointCount(0, content.length).toLong()
+            val offset = if (advanced) 19L else 7L
+            val page = if (advanced) 2 else 1
+            val time = if (advanced) 200L else 100L
+            fun id(p: Publication) = ReadingProgressId(p.id, p.resources.single().key, p.resources.single().format)
+            // CBZ uses the logical page sequence, not the archive's resource key.
+            return listOf(
+                ReadingProgress(id(text), ReadingLocator.Text(offset, length), offset.toDouble() / length, time),
+                ReadingProgress(id(book), ReadingLocator.Epub(EpubEntryPath("OPS/chapter.xhtml"),
+                    listOf(0), page * 3L, page * .25), page * .25, time),
+                ReadingProgress(ReadingProgressId(comic.id, "page-sequence", PublicationFormat.PAGES),
+                    ReadingLocator.Page("cbz-page-000$page", page, .5), (page + .5) / 10, time),
+                ReadingProgress(id(pdf), ReadingLocator.Page("pdf-page-$page", page, 0.0), page / 3.0, time),
+            )
+        }
         try {
             if (seed) {
                 check(appearance.savePreferences(preferences) && reader.save(epub))
@@ -62,7 +79,7 @@ object ProfileUpgradeProbe {
                 value(db.history.recordOpened(snapshot, 2))
                 val tag = value(db.library.createTag("Ciència 📚"))
                 value(db.library.organize(setOf(text.id), LibraryOrganizationChange(LibraryReadingState.PAUSED, true, setOf(tag.id))))
-                check(progress.save(position(7)))
+                for (entry in positions(false)) check(progress.save(entry))
                 imports.import(LocalFileSelection("prova.txt") { source.loadResource(text.resources.single()) })
                 check(downloads.load().entries.isEmpty())
                 for (p in books) {
@@ -79,8 +96,9 @@ object ProfileUpgradeProbe {
             check(tag.name == "Ciència 📚")
             check(value(db.library.list()).single() == LibraryEntry(
                 snapshot, 1, 2, LibraryReadingState.PAUSED, stateIsExplicit = true, favorite = true, tags = listOf(tag)))
-            val expected = position(if (phase == "reopen") 19 else 7)
-            check(progress.get(expected.id) == expected)
+            for (expected in positions(phase == "reopen")) {
+                check(progress.get(expected.id) == expected) { "Position mismatch in $phase for ${expected.id.format}" }
+            }
             val imported = imports.search("*", null).publications.single()
             val payload = imports.loadResource(imported.resources.single()).readBytes(65536)
             check(payload.contentEquals(source.data.getValue(text.id).second))
@@ -98,13 +116,13 @@ object ProfileUpgradeProbe {
                 } finally { copy.close() }
             }
             check(calls == (source.opens to source.metadataCalls))
-            if (phase == "upgrade") check(progress.save(position(19)))
+            if (phase == "upgrade") for (entry in positions(true)) check(progress.save(entry))
         } finally {
             imports.close()
             downloads.close()
             owner.close()
             db.close()
         }
-        println("$phase OK: profile, languages, EPUB settings, library, history, tag, favorite, state, progress, import, four offline formats")
+        println("$phase OK: profile, languages, EPUB settings, library, history, tag, favorite, state, import, four locators and offline formats")
     }
 }
