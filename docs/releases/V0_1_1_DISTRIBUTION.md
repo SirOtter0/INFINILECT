@@ -103,6 +103,11 @@ alone does not establish that authorization. See
 [Visual C++](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170)
 and [UCRT deployment](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment?view=msvc-170).
 
+After checking the entire Windows image, the packager omits `jvm.lib` and
+`jawt.lib`. These are import libraries used when linking native programs.
+The DLLs, the editable `fontconfig.properties.src` font mappings, their
+compiled `fontconfig.bfc` file and all module legal files are retained.
+
 ### Android
 
 [android-runtime.tsv](../../packaging/android-runtime.tsv) identifies 100

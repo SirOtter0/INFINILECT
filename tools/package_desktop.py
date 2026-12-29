@@ -340,6 +340,15 @@ def omit_empty_skiko_jar(entries, temp):
     entries[cfg].write_bytes(b"".join(lines))
 
 
+def omit_windows_import_libraries(entries):
+    # Validate the entire jlink output first. These COFF import libraries
+    # are for native linkers. The running JVM and AWT use the DLLs.
+    libraries = {name for name in entries if name.lower().endswith(".lib")}
+    compare_names("Windows import libraries", libraries, {"runtime/lib/jvm.lib", "runtime/lib/jawt.lib"})
+    for name in libraries:
+        del entries[name]
+
+
 def write_zip(archive, base, entries):
     with zipfile.ZipFile(archive, "w") as out:
         for name, path in sorted(entries.items()):
@@ -450,6 +459,8 @@ def prepared_entries(temp):
     suffix = "windows-x64" if WINDOWS else "linux-x86_64"
     base = f"INFINILECT-{version}-{suffix}"
     omit_empty_skiko_jar(entries, temp)
+    if WINDOWS:
+        omit_windows_import_libraries(entries)
     texts = [entries.pop(f"packaging/{part}.md").read_bytes() for part in ("desktop", SYSTEM)]
     for name, content in (("SOURCE", source_text.encode()), ("THIRD_PARTY_NOTICES.md", b"\n".join(texts)),
                           ("COMPONENTS.tsv", components.encode())):

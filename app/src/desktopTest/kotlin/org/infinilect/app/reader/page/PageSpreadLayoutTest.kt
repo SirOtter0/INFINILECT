@@ -92,10 +92,16 @@ class PageSpreadLayoutTest {
             walk(owner.unmergedRootSemanticsNode)
         }
         fun artwork(index: Int) = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Page ${index + 1} of 8") == true }
-        fun await(anchor: Int) {
+        fun await(anchor: Int, batch: Int = 4) {
             repeat(200) {
-                draw()
-                if (reader.state.value.transition == null && reader.state.value.position.index == anchor && reader.spread().indices.all { artwork(it) != null }) return
+                // The scheduler can finish the turn after render(). The incoming
+                // layer already has both nodes, but still carries its last offset.
+                // Require a frame rendered entirely on the settled ticket.
+                val before = reader.state.value
+                draw(batch)
+                val after = reader.state.value
+                if (before.ticket == after.ticket && before.transition == null && after.transition == null &&
+                    after.position.index == anchor && reader.spread().indices.all { artwork(it) != null }) return
             }
             fail("Spread $anchor must be fully presented, position=${reader.state.value.position.index}, frames=${reader.state.value.frames.mapValues { it.value::class.simpleName }}")
         }
@@ -123,7 +129,23 @@ class PageSpreadLayoutTest {
             scene.sendPointerEvent(PointerEventType.Release, n.boundsInRoot.center)
             repeat(30) { draw() } // retire the exiting Material popup before canvas events
         }
-        override fun close() { scene.close(); reader.close(); scope.cancel(); scheduler.runCurrent(); assertEquals(0, handles) }
+        override fun close() {
+            scene.close()
+            reader.close()
+            scope.cancel()
+            // A native prefetch can return from Dispatchers.IO after cancellation.
+            // Drain its continuation so it releases the shared decode mutex before
+            // the next fixture starts advancing its own virtual clock.
+            runBlocking {
+                withTimeout(PagePolicy.DECODE_TIMEOUT_MILLIS) {
+                    do {
+                        scheduler.runCurrent()
+                        if (!scope.coroutineContext.job.isCompleted) delay(1)
+                    } while (!scope.coroutineContext.job.isCompleted)
+                }
+            }
+            assertEquals(0, handles)
+        }
     }
     @Test fun settingsPairsPagesFitsBothHalvesAndShowsLogicalRangeInEitherDirection() {
         for (mode in listOf(PageReadingMode.PAGED_LTR, PageReadingMode.PAGED_RTL)) Fixture().use { f ->
@@ -228,6 +250,19 @@ class PageSpreadLayoutTest {
             send(PointerEventType.Release, Offset(80f, 240f), Offset(360f, 240f), false, false)
             assertEquals(1, f.reader.state.value.position.index); assertNull(f.reader.state.value.transition)
             f.tap(.5f); f.click("Settings"); f.click("Reset zoom"); f.tap(.9f); f.await(3)
+        }
+    }
+
+    @Test fun settledPairReplacesTheOutgoingPageEvenWhenSamplingEveryFrame() {
+        Fixture(640, 180).use { f ->
+            f.reader.layout(PageLayout.DOUBLE)
+            f.await(0)
+            f.reader.next()
+            f.await(1, batch = 1)
+            val left = assertNotNull(f.artwork(1)).boundsInRoot
+            val right = assertNotNull(f.artwork(2)).boundsInRoot
+            assertEquals(f.width / 2f, (left.left + right.right) / 2, 1f)
+            assertNull(f.artwork(0), "The outgoing page must be gone when measuring the settled spread")
         }
     }
 

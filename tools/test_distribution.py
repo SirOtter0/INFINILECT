@@ -21,6 +21,14 @@ if REAL:
 
 
 class ReviewTest(unittest.TestCase):
+    def test_only_reviewed_windows_import_libraries_are_omitted(self):
+        keep = {"runtime/bin/server/jvm.dll", "runtime/bin/jawt.dll", "runtime/legal/java.base/LICENSE"}
+        inputs = dict.fromkeys(keep | {"runtime/lib/jvm.lib", "runtime/lib/jawt.lib"})
+        with self.assertRaisesRegex(ValueError, "unreviewed.lib"):
+            desktop.omit_windows_import_libraries({**inputs, "runtime/lib/unreviewed.lib": None})
+        desktop.omit_windows_import_libraries(inputs)
+        self.assertEqual(set(inputs), keep)
+
     def test_windows_icu_data_is_verified_against_skiko(self):
         with tempfile.TemporaryDirectory() as temp:
             app = Path(temp)
@@ -170,6 +178,8 @@ class RealMutationTest(unittest.TestCase):
             changes = ["third-party/icu-LICENSE.txt", "COMPONENTS.tsv", desktop.RUNTIME + "/legal/java.base/LICENSE"]
             if desktop.WINDOWS:
                 changes.append("app/icudtl.dat")
+                name = "runtime/lib/jvm.lib"
+                reject({**entries, name: desktop.IMAGE / name}, "Unexpected.*jvm.lib")
             for name in changes:
                 data = entries[name].read_bytes()
                 altered.write_bytes(bytes([data[0] ^ 1]) + data[1:])
