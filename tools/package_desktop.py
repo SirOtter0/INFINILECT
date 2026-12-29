@@ -26,6 +26,7 @@ APP_DIR = "app" if WINDOWS else "lib/app"
 RUNTIME = "runtime" if WINDOWS else "lib/runtime"
 APP = IMAGE / APP_DIR
 NATIVE = "skiko-windows-x64.dll" if WINDOWS else "libskiko-linux-x64.so"
+SKIKO_FILES = (NATIVE, NATIVE + ".sha256") + (("icudtl.dat",) if WINDOWS else ())
 SEPARATOR = "\\" if WINDOWS else "/"
 NEWLINE = "\r\n" if WINDOWS else "\n"
 EXECUTABLES = {"INFINILECT", "bin/desktopApp", "lib/libapplauncher.so",
@@ -122,18 +123,26 @@ def check_jdk(version, desktop):
         return {f"{RUNTIME}/{path.as_posix()}" for path in expected}
 
 
+def check_skiko_payload(jar, app, native, files):
+    # ICU data is separate on Windows, linked into the library on Linux.
+    compare_names("Skiko JAR", jar.namelist(), {"META-INF/", "META-INF/MANIFEST.MF", *files})
+    for name in files:
+        with jar.open(name) as stream:
+            if digest(app / name) != digest_stream(stream):
+                raise ValueError(f"Skiko checksum mismatch {name}")
+    if (app / (native + ".sha256")).read_bytes() != digest(app / native).encode():
+        raise ValueError("Skiko sidecar mismatch")
+
+
 def check_skiko(artifact):
     _, module, version = artifact.component.split(":")
     home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
     cache = home / "caches/modules-2/files-2.1/org.jetbrains.skiko" / module / version
-    native = APP / NATIVE
     for path in cache.glob(f"*/{artifact.filename}"):
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() == artifact.sha256:
             with zipfile.ZipFile(io.BytesIO(data)) as jar:
-                expected = hashlib.sha256(jar.read(NATIVE)).hexdigest()
-            if digest(native) != expected or (APP / (NATIVE + ".sha256")).read_bytes() != expected.encode():
-                raise ValueError("Skiko checksum mismatch")
+                check_skiko_payload(jar, APP, NATIVE, SKIKO_FILES)
             return
     raise ValueError(f"Missing or unverified Skiko JAR {artifact.filename} in {cache}")
 
@@ -191,7 +200,9 @@ def check_jars(jars, version, stub):
             else:
                 row = remaining.pop(key)
                 check_skiko(row)
-                components.append("\t".join((row.component, artifact, row.sha256, f"{APP_DIR}/{NATIVE}", row.terms)))
+                for name in SKIKO_FILES:
+                    terms = "ICU data + incorporated notices" if name == "icudtl.dat" else row.terms
+                    components.append("\t".join((row.component, artifact, row.sha256, f"{APP_DIR}/{name}", terms)))
             continue
         data = path.read_bytes()
         checksum = hashlib.sha256(data).hexdigest()
@@ -288,7 +299,7 @@ def inventory():
     if (APP / ".jpackage.xml").read_bytes() != package_state():
         raise ValueError("Unexpected .jpackage.xml")
     stub = skiko_stub()
-    files = {f"{APP_DIR}/{name}" for name in (*jars, ".jpackage.xml", "desktopApp.cfg", NATIVE, NATIVE + ".sha256")}
+    files = {f"{APP_DIR}/{name}" for name in (*jars, ".jpackage.xml", "desktopApp.cfg", *SKIKO_FILES)}
     files.update({"desktopApp.exe"} if WINDOWS else {"bin/desktopApp", "lib/libapplauncher.so", "lib/desktopApp.png"})
     # Reject unexpected data before invoking the JDK.
     compare_names("Image", {n for n in actual if not n.startswith(RUNTIME + "/")}, files)

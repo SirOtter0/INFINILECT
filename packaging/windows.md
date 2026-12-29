@@ -3,7 +3,9 @@
 The Java notices are under [runtime/legal](runtime/legal/java.base/LICENSE).
 Keep the entire runtime, including the module references to java.base.
 Temurin supplies the Windows C/C++ runtime DLLs alongside its own DLLs.
-The DirectWrite service belongs to Windows.
+The DirectWrite service belongs to Windows. The separate `app/icudtl.dat`
+file contains the [ICU data](third-party/icu-LICENSE.txt) delivered with
+Skiko. Keep it alongside the DLL and its SHA-256 file.
 
 Skiko's skiko-windows-x64.dll uses DirectWrite and includes the Direct3D
 backend. Its SPIRV-Cross code (Copyright 2015-2021 Arm Limited) is used

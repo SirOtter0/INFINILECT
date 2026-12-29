@@ -200,7 +200,10 @@ exit 1
         self.native = self.write(app / "libskiko-linux-x64.so", b"native")
         self.sidecar = self.write(app / "libskiko-linux-x64.so.sha256", package_linux.digest(self.native).encode())
         with zipfile.ZipFile(self.upstream, "w") as jar:
+            jar.writestr("META-INF/", b"")
+            jar.writestr("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\r\n\r\n")
             jar.write(self.native, self.native.name)
+            jar.write(self.sidecar, self.sidecar.name)
         record("org.jetbrains.skiko", skiko, "0.150.1", self.upstream)
         self.stub = app / f"{skiko}-0.150.1-{'c' * 32}.jar"
         with zipfile.ZipFile(self.stub, "w") as jar:

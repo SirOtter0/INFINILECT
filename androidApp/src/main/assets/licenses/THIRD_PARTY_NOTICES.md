@@ -29,6 +29,13 @@ and hashes identify the input files, not individual DEX files.
   https://github.com/yinvoke/foxlet-translate/tree/0eff2a15032362115848a496ce1df8ed9fc68650.
   The SDK index is metadata. Translation model weights are separate,
   optional downloads and are not in this APK.
-* Native graphics-path is present for arm64-v8a, armeabi-v7a, x86 and
-  x86_64. Foxlet and its libc++ are arm64-v8a only. Android provides
-  SQLite, PdfRenderer, XML parsing and the system graphics stack.
+* AndroidX Emoji2 1.4.0 embeds relocated FlatBuffers Java code with
+  the 1.12.0 version marker (Copyright 2014 Google Inc. All rights
+  reserved) and metadata readers under Apache-2.0.
+  https://android.googlesource.com/platform/frameworks/support/+/2d25c5e925564cf1f52fb6d2f88088d2dd5becfe/emoji2/emoji2/build.gradle
+* Native AndroidX Graphics Path 1.0.1 is present for arm64-v8a, armeabi-v7a,
+  x86 and x86_64. The path code and Filament math headers are under
+  Apache-2.0. Copyright 2006, 2013, 2017, 2022 The Android Open Source Project.
+  https://android.googlesource.com/platform/frameworks/support/+/8a05a22af450d589ef911d772a001a49dcb05b71/graphics/graphics-path/src/main/cpp/
+* Foxlet and its libc++ are arm64-v8a only. Android provides SQLite,
+  PdfRenderer, XML parsing and the system graphics stack.

@@ -14,9 +14,8 @@ import zipfile
 from distribution import (CODE, FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
                           digest, digest_stream, notices, reviewed_artifacts, write_inventory)
 
-DEFAULT_APK = ROOT / "androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk"
-GENERATED = {"AndroidManifest.xml", "resources.arsc", "classes.dex", "classes2.dex", "classes3.dex",
-             "assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm", "META-INF/version-control-info.textproto"}
+BUILD = ROOT / "androidApp/build"
+DEFAULT_APK = BUILD / "outputs/apk/release/androidApp-release-unsigned.apk"
 
 
 def elf_loads(data):
@@ -59,6 +58,24 @@ def expected_payload(revision):
     prepared = ROOT / "app/build/generated/compose/resourceGenerator/preparedResources/commonMain"
     for name in STRINGS:
         expected["assets/" + name] = digest(prepared / "composeResources" / Path(name).parent.name / Path(name).name)
+    # These bytes vary with the revision. Compare them with the outputs of
+    # the preceding AGP tasks, before packaging. Revisit paths on AGP upgrades.
+    intermediates = BUILD / "intermediates"
+    dex = intermediates / "dex/release/mergeDexRelease"
+    for name in ("classes.dex", "classes2.dex", "classes3.dex"):
+        expected[name] = digest(dex / name)
+    for folder, name in (("binary_art_profile", "baseline.prof"), ("binary_art_profile_metadata", "baseline.profm")):
+        expected["assets/dexopt/" + name] = digest(intermediates / folder / "release/compileReleaseArtProfile" / name)
+    resources = intermediates / "optimized_processed_res/release/optimizeReleaseResources/resources-release-optimize.ap_"
+    with zipfile.ZipFile(resources) as archive:
+        for name in ("AndroidManifest.xml", "resources.arsc"):
+            expected[name] = hashlib.sha256(archive.read(name)).hexdigest()
+    vcs = intermediates / "version_control_info_file/release/extractReleaseVersionControlInfo/version-control-info.textproto"
+    if vcs.read_text(encoding="utf-8").splitlines() != [
+        "repositories {", "  system: GIT", '  local_root_path: "$PROJECT_DIR"', f'  revision: "{revision}"', "}"
+    ]:
+        raise ValueError("Unexpected repository, path or revision in Android version control metadata")
+    expected["META-INF/version-control-info.textproto"] = digest(vcs)
     return expected
 
 
@@ -71,7 +88,7 @@ def check_entries(apk, expected):
             stream.seek(archive.start_dir - 16)
             if stream.read(16) == b"APK Sig Block 42":
                 raise ValueError("Expected unsigned APK")
-        compare_names("APK", archive.namelist(), set(expected) | GENERATED)
+        compare_names("APK", archive.namelist(), expected)
         for item in archive.infolist():
             name = item.filename
             if (name in checksums or item.is_dir() or stat.S_ISLNK(item.external_attr >> 16)
@@ -115,7 +132,7 @@ def main(apk, stage):
     if apk.resolve() != DEFAULT_APK.resolve() and digest(DEFAULT_APK) != checksum:
         raise ValueError("APK differs from this build, including generated files or ZIP metadata")
     if stage:
-        output = ROOT / "androidApp/build/distributions"
+        output = BUILD / "distributions"
         output.mkdir(exist_ok=True)
         target = output / f"INFINILECT-{VERSION}-code{CODE}-UNSIGNED.apk"
         shutil.copyfile(apk, target)

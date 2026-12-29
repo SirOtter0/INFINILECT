@@ -48,8 +48,8 @@ This software is based in part on the work of the Independent JPEG Group.
 
 The zlib header credits Copyright (C) 1995-2023 Jean-loup Gailly and
 Mark Adler. The upstream LICENSE retains its earlier version label.
-Accelerated routines include Copyright 2017, 2018 and 2019 The Chromium
-Authors and Copyright (C) 2017 ARM, Inc. The CRC folding code credits
+Accelerated routines include Copyright 2017, 2018, 2019, 2022 and 2023
+The Chromium Authors and Copyright (C) 2017 ARM, Inc. The CRC folding code credits
 Copyright (C) 2013 Intel Corporation. All rights reserved.
 
 ## Java runtime

@@ -20,6 +20,25 @@ if REAL:
 
 
 class ReviewTest(unittest.TestCase):
+    def test_windows_icu_data_is_verified_against_skiko(self):
+        with tempfile.TemporaryDirectory() as temp:
+            app = Path(temp)
+            dll = "skiko-windows-x64.dll"
+            files = (dll, dll + ".sha256", "icudtl.dat")
+            (app / dll).write_bytes(b"native")
+            (app / files[1]).write_bytes(digest(app / dll).encode())
+            (app / files[2]).write_bytes(b"ICU data")
+            with zipfile.ZipFile(app / "runtime.jar", "w") as jar:
+                jar.writestr("META-INF/", b"")
+                jar.writestr("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\r\n\r\n")
+                for name in files:
+                    jar.write(app / name, name)
+            with zipfile.ZipFile(app / "runtime.jar") as jar:
+                desktop.check_skiko_payload(jar, app, dll, files)
+                (app / files[2]).write_bytes(b"altered!")
+                with self.assertRaisesRegex(ValueError, "icudtl.dat"):
+                    desktop.check_skiko_payload(jar, app, dll, files)
+
     def test_scoped_texts_and_hashes(self):
         for platform in ("windows", "linux", "android"):
             with self.subTest(platform=platform):
@@ -28,7 +47,8 @@ class ReviewTest(unittest.TestCase):
                                  "Apache-2.0.txt", "slf4j-license.txt"} <= names)
                 self.assertFalse({"hamcrest-license.txt", "junit-license.txt", "kxml2-MIT.txt"} & names)
                 self.assertEqual(platform == "windows", "d3d12ma-LICENSE.txt" in names)
-                for name in ("freetype-FTL.txt", "dng_sdk-NOTICE.txt", "piex-LICENSE.txt"):
+                for name in ("freetype-FTL.txt", "freetype-fthash.txt", "freetype-zlib.txt",
+                             "dng_sdk-NOTICE.txt", "piex-LICENSE.txt"):
                     self.assertEqual(platform == "linux", name in names)
                 for name in ("skia-license.txt", "harfbuzz-COPYING.txt", "temurin-NOTICE.txt",
                              "icu-LICENSE.txt", "chromium-LICENSE.txt", "libpng-LICENSE.txt",
@@ -133,7 +153,10 @@ class RealMutationTest(unittest.TestCase):
             del missing["third-party/harfbuzz-COPYING.txt"]
             reject(missing, "Missing archive members.*harfbuzz")
             altered = Path(temp) / "changed"
-            for name in ("third-party/icu-LICENSE.txt", "COMPONENTS.tsv", desktop.RUNTIME + "/legal/java.base/LICENSE"):
+            changes = ["third-party/icu-LICENSE.txt", "COMPONENTS.tsv", desktop.RUNTIME + "/legal/java.base/LICENSE"]
+            if desktop.WINDOWS:
+                changes.append("app/icudtl.dat")
+            for name in changes:
                 data = entries[name].read_bytes()
                 altered.write_bytes(bytes([data[0] ^ 1]) + data[1:])
                 reject({**entries, name: altered}, "checksum mismatch.*" + re.escape(name))
@@ -147,6 +170,8 @@ class RealMutationTest(unittest.TestCase):
             for name, operation in (("assets/licenses/SofiaSans-OFL-1.1.txt", "remove"),
                                     ("assets/licenses/slf4j-license.txt", "change"),
                                     ("lib/arm64-v8a/libfoxlet.so", "change"),
+                                    ("classes2.dex", "change"),
+                                    ("AndroidManifest.xml", "change"),
                                     ("assets/extra.dat", "insert")):
                 with self.subTest(name=name), zipfile.ZipFile(target, "w") as out:
                     for member in source.namelist():
