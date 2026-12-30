@@ -70,7 +70,7 @@ def verify(home, archive, system=None):
                     with source.open(item) as stream:
                         reference[name] = ("dir",) if item.is_dir() else ("file", digest_stream(stream), False)
     else:
-        with tarfile.open(archive, "r|gz") as source:
+        with tarfile.open(archive, "r|gz", bufsize=1024 * 1024) as source:
             for item in source:
                 name = item.name.removeprefix(prefix)
                 if item.name == prefix.rstrip("/"):

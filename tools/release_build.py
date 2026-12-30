@@ -9,14 +9,10 @@ import shutil
 import subprocess
 import sys
 
-# The bootstrap script is read from the authorized revision. Never resolve
-# imports from the caller's working directory, PYTHONPATH or user packages.
+# Load no project modules from the caller's checkout.
 if not sys.flags.isolated and __name__ == "__main__":
     raise SystemExit("Run python3 -I -B tools/release_build.py ...")
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import temurin
-from distribution import ROOT, digest
-
+ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = "7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d"
 TASKS = (
     ":core:jvmTest :core:testAndroidHostTest :app:desktopTest :app:testAndroidHostTest "
@@ -66,6 +62,7 @@ def checkout(source, work, revision, env):
 
     git("init", "--quiet", "--template=")
     git("config", "core.longpaths", "true")
+    git("config", "fetch.fsckObjects", "true")
     git("fetch", "--no-tags", "--no-recurse-submodules", "--depth=1", str(source), revision)
     git("checkout", "--detach", revision)
     if git("rev-parse", "HEAD").decode().strip() != revision or git("ls-files", "-o", "-z"):
@@ -89,7 +86,7 @@ def checkout(source, work, revision, env):
 
 
 def build(args):
-    work = args.work.absolute()
+    work = args.work.resolve()
     if work.is_relative_to(ROOT):
         raise ValueError("Choose a new directory outside the checkout")
     work.mkdir(mode=0o700)
@@ -101,7 +98,7 @@ def build(args):
     subprocess.run([*python, "tools/temurin.py"], cwd=root, env=env, check=True)
     subprocess.run([*python[:-1], "import sys;sys.path.insert(0,'tools');import distribution;"
                     "print('Source', distribution.commit(distribution.ROOT))"], cwd=root, env=env, check=True)
-    if digest(root / "gradle/wrapper/gradle-wrapper.jar") != WRAPPER:
+    if hashlib.sha256((root / "gradle/wrapper/gradle-wrapper.jar").read_bytes()).hexdigest() != WRAPPER:
         raise ValueError("Unexpected Gradle wrapper")
     java = Path(env["JAVA_HOME"]) / ("bin/java.exe" if os.name == "nt" else "bin/java")
     gradle = [java, f"-Duser.home={work / 'home'}", "-classpath", "gradle/wrapper/gradle-wrapper.jar",

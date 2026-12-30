@@ -87,6 +87,16 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/r/src"
           python3 -B tools/test_desktop_close.py desktopApp/build/compose/binaries/main/app/desktopApp/desktopApp.exe 10
+      - name: Record the installed x64 Visual C++ runtime versions
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: |
+          foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            $item = Get-Item -LiteralPath (Join-Path ([Environment]::SystemDirectory) $dll) -ErrorAction Stop
+            $info = $item.VersionInfo
+            Write-Output "$($item.FullName) $($info.FileVersion)"
+            if ($info.FileMajorPart -ne 14 -or $info.FileMinorPart -lt 42) { throw "Review Visual C++ runtime $dll" }
+          }
       - name: Build, verify and close the extracted Windows ZIP ten times
         if: matrix.os == 'windows-2022'
         timeout-minutes: 10
@@ -113,6 +123,21 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 -o "$previous" \
             https://github.com/SirOtter0/INFINILECT/releases/download/v0.1.0/INFINILECT-0.1.0-windows-x64.zip
           python3 -B tools/test_profile_upgrade.py "$previous"
+      - name: Collect matching source once for both platforms
+        if: matrix.os == 'ubuntu-24.04' && env.INFINILECT_REVISION == github.event.pull_request.head.sha && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')
+        run: |
+          cd "$RUNNER_TEMP/r/src"
+          python3 -B tools/source_assets.py "$RUNNER_TEMP/sources"
+          (cd "$RUNNER_TEMP/sources" && sha256sum --check SHA256SUMS-sources.txt)
+      - name: Retain corresponding source with the review run
+        if: matrix.os == 'ubuntu-24.04' && env.INFINILECT_REVISION == github.event.pull_request.head.sha && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sources-${{ github.event.pull_request.head.sha }}
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: ${{ runner.temp }}/sources/*
       - name: Retain only the tested candidate without Microsoft runtime DLLs
         if: env.INFINILECT_REVISION == github.event.pull_request.head.sha && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

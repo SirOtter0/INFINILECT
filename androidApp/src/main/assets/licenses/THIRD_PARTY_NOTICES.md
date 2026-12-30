@@ -3,7 +3,10 @@
 Copyright © 2026 SirOtter0 and INFINILECT contributors. INFINILECT is
 licensed under GPL-3.0-or-later. See LICENSE. Source and build scripts
 are available from https://github.com/SirOtter0/INFINILECT. See SOURCE
-for this build. Upstream components retain their own terms.
+for this build. Obtain the matching INFINILECT source archive,
+foxlet-translate-0eff2a150323.tar.gz, source-details.zip (including
+OkHttp Public Suffix List sources), SOURCES.md and SHA256SUMS-sources.txt
+beside the APK. Upstream components retain their own terms.
 
 ## Runtime inputs
 

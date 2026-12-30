@@ -25,6 +25,16 @@ Registrar versionName, versionCode, flags DEBUGGABLE y rutas. Copiar al PC base.
 Get-FileHash .\base.apk -Algorithm SHA256
 ~~~
 
+## Comprobación automática adicional
+
+Cuando exista una copia firmada autorizada, ejecutar desde una copia verificada
+`python3 -B tools/check_signed.py ORIGINAL_SIN_FIRMAR.apk COPIA_FIRMADA.apk SHA256_APROBADO_DEL_ORIGINAL`.
+El programa utiliza JAVA_HOME y ANDROID_HOME y solo realiza verificaciones.
+El original debe ser exactamente el candidato revisado. Se requieren las
+mismas entradas y bytes, firma v2 y v3, un solo certificado aprobado,
+identidad, versión y alineación válidas. Conservar también las comprobaciones
+manuales y la aceptación en el dispositivo.
+
 ## Identidad oficial para verificar futuras APK
 
 El certificado de distribución Android tiene como titular CN=INFINILECT, clave RSA de 4096 bits y caducidad el 22 de noviembre de 2076. Su huella SHA-256 (certificado X.509 en DER) es:

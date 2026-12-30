@@ -14,7 +14,8 @@ inventory. They describe the revisions stated in those sections.
   followed by the matching [Windows](packaging/windows.md) or
   [Linux](packaging/linux.md) section, `COMPONENTS.tsv`, `LICENSE`,
   `SOURCE` and the applicable `third-party/` files. `SOURCE` links the exact
-  application and JDK revisions and build instructions. Keep each runtime's
+  application and JDK revisions and build instructions. Distribute the
+  [matching source assets](docs/releases/BUILD.md) beside the binaries. Keep each runtime's
   `legal/` directory intact.
 * Android includes a [separate index](androidApp/src/main/assets/licenses/THIRD_PARTY_NOTICES.md),
   the [transport and data notices](androidApp/src/main/assets/licenses/network-transport-NOTICE.txt),

@@ -41,20 +41,25 @@ For an update, use the same package and a higher version code with a compatible 
 
 ### Preparing the unsigned 0.1.1 review build
 
-Use a clean checkout, the checked-in wrapper verified against the hash below, JDK 21, the Android SDK platform `android-37.0`, Platform Tools and Build Tools 36.0.0 (AGP) and 37.0.0 (verification). Set `ANDROID_HOME`. With Git and Python 3.10+ on PATH, run from the project root.
-
-~~~sh
-printf '%s  %s\n' 7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d gradle/wrapper/gradle-wrapper.jar | sha256sum --check &&
-./gradlew --dependency-verification strict :androidApp:assembleRelease :androidApp:check :androidApp:lintRelease &&
-python3 -B tools/check_android.py --stage &&
-python3 -B tools/check_android.py androidApp/build/distributions/INFINILECT-0.1.1-code3-UNSIGNED.apk
-~~~
+Follow the [isolated build procedure](releases/BUILD.md) for all review candidates.
+It verifies the exact source revision and stages the unsigned release under
+`src/androidApp/build/distributions` in the new workspace.
 
 The staging directory also contains `.apk.sha256` and `.apk.files.sha256`. Keep the unsigned APK unchanged. It has the same package ID and minimum API as v0.1.0, with code 3 replacing 2. A new APK addresses missing license texts inside the old APK. Do not install an unsigned review build. A future signed file has a different hash and requires new verification and the owner-controlled [upgrade protocol](releases/ANDROID_SIGNING_AND_UPGRADE_TEST.md).
 
 ## Windows
 
 The published v0.1.0 ZIP omits some [native rendering notices](../THIRD_PARTY_NOTICES.md#native-rendering). This includes code linked into the Skiko DLL and the separate ICU data. The old ZIP remains unchanged. Its launcher is `desktopApp/desktopApp.exe`.
+
+**0.1.1 review prerequisites.** Target a serviced Windows 10 or 11 x64 system.
+The ZIP includes Java. Windows provides UCRT. Use Windows Update to maintain it.
+Install or repair the current [Microsoft Visual C++ v14 x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+separately if missing or older than the 14.42 toolset. Use the x64 link,
+check Microsoft Corporation as the publisher and follow the installer's terms.
+Restart if requested. An x86 installation alone is insufficient. A missing
+MSVCP140, VCRUNTIME140 or VCRUNTIME140_1 DLL can prevent JVM startup before
+INFINILECT can display a message. Avoid individual DLL downloads. If repair
+fails, stop and retain the original installation. See `WINDOWS.txt`.
 
 For the 0.1.1 review build, first compare the portable ZIP with the SHA-256 in the approved build record. An adjacent checksum alone cannot authenticate its origin. Extract the whole ZIP to a new directory. Keep `app`, `runtime`, `third-party`, `COMPONENTS.tsv`, `THIRD_PARTY_NOTICES.md`, `LICENSE` and `SOURCE` together. Use a short path supported by the Windows system language. Running from inside the ZIP or copying only the executable will not work.
 
@@ -73,39 +78,18 @@ After the upgrade, compare library and history counts, favorites, tags, reading 
 
 ### Building the Windows portable archive
 
-Use a clean checkout, Git, Python 3.10+ and the full Windows x64 Eclipse Temurin **21.0.13.1+2** JDK with `JAVA_HOME` set to that JDK. Keep the Gradle cache used by the build. Run these commands from the repository root in PowerShell.
-
-~~~powershell
-if ((Get-FileHash gradle/wrapper/gradle-wrapper.jar -Algorithm SHA256).Hash -ne '7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d') { throw 'Unexpected Gradle wrapper' }
-.\gradlew.bat --dependency-verification strict :desktopApp:createDistributable
-if ($LASTEXITCODE) { throw 'Desktop build failed' }
-python -B tools/package_desktop.py
-if ($LASTEXITCODE) { throw 'Packaging failed' }
-$zip = 'desktopApp/build/distributions/INFINILECT-0.1.1-windows-x64.zip'
-python -B tools/package_desktop.py --verify $zip
-if ($LASTEXITCODE) { throw 'Verification failed' }
-Get-FileHash -Algorithm SHA256 $zip
-~~~
-
-The ZIP, `.zip.sha256` and `.zip.files.sha256` are written to `desktopApp/build/distributions`. Verification rebuilds the container from the same image, JDK and checkout. A new build on another toolchain can have a different hash.
+Use the [isolated build procedure](releases/BUILD.md) on Windows x64.
+The ZIP and both checksum lists are in `src/desktopApp/build/distributions`.
+The original Compose app image includes additional files. Never distribute it.
 
 ## Linux
 
 **NO-GO for public distribution.** There is no published Linux archive. The 0.1.1 test archive requires physical acceptance. The [Linux validation report](releases/LINUX_0_1_0.md) covers a local x86_64 glibc candidate with its own runtime. Run the top-level `INFINILECT` script. Starting the native binary directly skips the Wayland sizing fix.
 
-To build the archive on Linux x86_64 with glibc, use a fresh Git checkout of the intended commit. The packager rejects staged and unstaged changes and untracked files unless Git ignores them. Use Git, Python 3.10+, GNU binutils (`objcopy` must be on `PATH` or `jlink --strip-debug` aborts), `sha256sum` and a full Eclipse Temurin 21.0.13.1+2 JDK with `jlink` and `jpackage`. Set `JAVA_HOME` to that JDK and put its `bin` on `PATH`. The reference build used the official Temurin 21.0.13.1+2 `tar.gz`. Adoptium's `.deb` of the same version yields a different archive checksum because `jrt-fs.jar` carries other timestamps. The wrapper and dependencies require network access on the first build. Keep the same Gradle cache (`GRADLE_USER_HOME`, default `~/.gradle`) for packaging.
-
-Run from the repository root. The packager checks the image against the fresh project JARs, verified dependencies and a second runtime built in a temporary directory. It records the commit and source instructions in `SOURCE`. Compare archive hashes only for the same commit, JDK build and toolchain.
-
-~~~sh
-printf '%s  %s\n' 7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d gradle/wrapper/gradle-wrapper.jar | sha256sum --check &&
-python3 tools/check_localization.py &&
-python3 -B tools/test_package_linux.py &&
-./gradlew --dependency-verification strict :core:jvmTest :app:desktopTest :desktopApp:build :desktopApp:createDistributable &&
-python3 -B tools/package_linux.py &&
-python3 -B tools/package_linux.py --verify desktopApp/build/distributions/INFINILECT-0.1.1-linux-x86_64.tar.gz &&
-cd desktopApp/build/distributions
-~~~
+Use the [isolated build procedure](releases/BUILD.md) on Linux x86_64 with glibc.
+Use the official pinned tarball. The Ubuntu .deb has different timestamps in
+`jrt-fs.jar`. Keep the archive and both checksum lists from
+`src/desktopApp/build/distributions` together.
 
 Running the extracted application requires an executable filesystem, a POSIX shell, GNU `readlink`, X11 or XWayland, fonts, fontconfig, libGL, libstdc++ and the X11 libraries listed in the [validation report](releases/LINUX_0_1_0.md). The user profile and temporary directory must be writable and SQLite must be able to load its extracted native library. Java is bundled.
 

@@ -16,7 +16,7 @@ CERTIFICATE = "302ffb1d4d248f0701cdfe866527506452db90c3df1369034810c36045a95655"
 def verify_report(report):
     schemes = re.findall(r"^Verified using v([23]) scheme .*: true$", report, re.M)
     signers = re.findall(r"^Number of signers: (\d+)$", report, re.M)
-    fingerprints = re.findall(r"^.*Signer[^:]*:?.*?certificate SHA-256 digest: (\w+)$", report, re.M)
+    fingerprints = re.findall(r"^(?:V3\.0 Signer:|Signer #\d+) certificate SHA-256 digest: ([0-9a-f]{64})$", report, re.M)
     if sorted(schemes) != ["2", "3"] or signers != ["1"] or set(fingerprints) != {CERTIFICATE}:
         raise ValueError("Expected v2 and v3 with the sole approved INFINILECT signer")
 

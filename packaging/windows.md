@@ -5,7 +5,7 @@ Keep the entire runtime, including the module references to java.base.
 Windows 10 or 11 x64 supplies the [Universal C Runtime](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment).
 The ZIP excludes the Microsoft UCRT and Visual C++ DLLs found in the full
 Temurin image. See WINDOWS.txt. Obtain the [Visual C++ v14 Redistributable x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
-directly from Microsoft under its installer terms. Use 14.40.33810.0 or newer.
+directly from Microsoft under its installer terms. Use the current version (14.42 toolset or newer).
 The DirectWrite service belongs to Windows. The separate `app/icudtl.dat`
 file contains the [ICU data](third-party/icu-LICENSE.txt) delivered with
 Skiko. Keep it alongside the DLL and its SHA-256 file.

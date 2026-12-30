@@ -11,7 +11,7 @@
 
 ## Updating
 
-**Windows x64.** Verify the ZIP hash. Close INFINILECT and confirm that the process has exited. Back up the entire profile and check that it can be restored. Keep the previous directory. Extract to a different directory and run `INFINILECT-0.1.1-windows-x64/desktopApp.exe` under the same account. The executable is unsigned. Keep system protections enabled.
+**Windows x64.** Use Windows 10 or 11 with the current Microsoft Visual C++ v14 x64 Redistributable. See the [installation steps](../INSTALLATION.md#windows). Verify the ZIP hash. Close INFINILECT and confirm that the process has exited. Back up the entire profile and check that it can be restored. Keep the previous directory. Extract to a different directory and run `INFINILECT-0.1.1-windows-x64/desktopApp.exe` under the same account. The executable is unsigned. Keep system protections enabled.
 
 **Android.** A public upgrade requires an officially signed APK for `org.infinilect.app`, version code 3, Android 8 (API 26) or later. The review build is unsigned. Do not install it. Verify the signed file hash and certificate, and test a restorable backup before updating from code 2. Stop on any identity or install error. Preserve the existing installation and its data.
 
@@ -26,4 +26,4 @@
 
 ## Maintainer checks before publication
 
-Keep this document in draft until independent review and maintainer approval. Record each accepted file's source commit, byte size and SHA-256 from the exact final bytes. Check availability of corresponding source and preserved notices. Repeat the [physical checks](PHYSICAL_ACCEPTANCE_CHECKLIST.md) per platform. For Android, local signing requires separate authorization, fresh signature and alignment checks, a new hash and a successful in-place update with retained data. Omit every unapproved platform from the release.
+Keep this document in draft until independent review and maintainer approval. Record each accepted file's source commit, byte size and SHA-256 from the exact final bytes. Attach the [matching source assets](BUILD.md) and check unauthenticated access to each file and its notices. Repeat the [physical checks](PHYSICAL_ACCEPTANCE_CHECKLIST.md) per platform. For Android, local signing requires separate authorization, fresh signature and alignment checks, a new hash and a successful in-place update with retained data. Omit every unapproved platform from the release.

@@ -92,21 +92,17 @@ On Linux, record which vendor package supplied the JDK. The same build
 distributed as a tarball and Ubuntu package has different internal dates
 in `jrt-fs.jar`. See the [earlier comparison](LINUX_0_1_0.md).
 
-Windows also contains the vendor's C/C++ runtime DLLs. The 45 `api-ms-`
-files and `ucrtbase.dll` are version 10.0.26100.1742. `msvcp140.dll`,
-`vcruntime140.dll` and `vcruntime140_1.dll` are version 14.40.33810.0.
-Before distribution, the maintainer must resolve the applicable terms
-for passing these binaries on with the reduced runtime. Binary provenance
-alone does not establish that authorization. See
-[Temurin's build toolsets](https://github.com/adoptium/temurin-build/wiki/Eclipse-Temurin-Windows-Visual-Studio%2C-Toolset%2C-SDK-and-ReDist-versions),
-[Microsoft's list](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution),
-[Visual C++](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170)
-and [UCRT deployment](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment?view=msvc-170).
+The complete Temurin Windows image and public 0.1.0 ZIP contain 46 UCRT
+files (10.0.26100.1742) and three MSVC DLLs (14.40.33810.0). The reviewed
+0.1.1 ZIP relies on the system and the official separately installed x64
+redistributable. [Decision and terms](DISTRIBUTION_REVIEW.md) ·
+[Exact DLL policy](../../packaging/windows-runtime.tsv) · [Prerequisites](../INSTALLATION.md#windows).
 
-After checking the entire Windows image, the packager omits `jvm.lib` and
-`jawt.lib`. These are import libraries used when linking native programs.
-The DLLs, the editable `fontconfig.properties.src` font mappings, their
-compiled `fontconfig.bfc` file and all module legal files are retained.
+After verifying the entire image, the packager omits those 49 DLLs and
+two import libraries used for linking, `jvm.lib` and `jawt.lib`. Keep all
+19 Temurin DLLs, editable and compiled font mappings and module legal files.
+Use the [release build and corresponding source instructions](BUILD.md).
+The Linux reference is exclusively the vendor tar.gz with the pinned SHA-256.
 
 ### Android
 
@@ -136,6 +132,10 @@ inputs or byte identity of transformed code.
   in the release inputs does not set Android's debuggable flag.
 
 ## Reviewing changes
+
+Apply the [branch protection and traceability recommendations](MAIN_PROTECTION.md)
+after owner review. Keep the approved head reachable through a merge commit.
+
 
 1. Start with a clean checkout and build using the exact
    [verification workflow](../../.github/workflows/verification.yml).

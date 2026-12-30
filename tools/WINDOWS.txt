@@ -3,11 +3,11 @@ INFINILECT 0.1.1 | Windows 10/11 x64 | Review build
 Extract the entire ZIP into a new folder. Use a serviced x64 version of
 Windows. Java is included. Microsoft UCRT comes from Windows Update.
 Install or repair the current Microsoft Visual C++ v14 Redistributable
-for x64 separately if missing or older than 14.40.33810.0.
+for x64 separately if missing or older than the 14.42 toolset.
 
 Microsoft download and terms
 https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist
-https://aka.ms/vs/17/release/vc_redist.x64.exe
+https://aka.ms/vc14/vc_redist.x64.exe
 
 Check Microsoft's publisher signature. Follow the installer prompts and
 restart if requested. Then run desktopApp.exe. If startup reports an
@@ -18,7 +18,7 @@ Keep the previous version and a closed-profile backup until acceptance.
 Extrae todo el ZIP en una carpeta nueva. Java va incluido. Windows
 Update proporciona UCRT. Instala o repara por separado Microsoft Visual
 C++ v14 Redistributable x64 desde Microsoft si falta o es anterior a
-14.40.33810.0. Comprueba la firma de Microsoft y reinicia si lo pide.
+la serie 14.42. Comprueba la firma de Microsoft y reinicia si lo pide.
 Abre desktopApp.exe. Si falla la JVM o falta una DLL, repara el paquete
 x64. Evita las descargas de DLL sueltas. Guarda una copia del perfil
 con la aplicacion cerrada y conserva la version anterior.

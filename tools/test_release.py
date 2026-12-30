@@ -31,7 +31,9 @@ class PrivateBuild(unittest.TestCase):
         self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                  "-c", "commit.gpgSign=false", "commit", "-qm", "test")
         self.revision = self.git("rev-parse", "HEAD").strip()
-        env = patch.dict(os.environ, INFINILECT_REVISION=self.revision)
+        env = patch.dict(os.environ, INFINILECT_REVISION=self.revision,
+                         ANDROID_HOME=str(self.work / "sdk"), JAVA_HOME=str(self.work / "java"),
+                         TEMURIN_ARCHIVE=str(self.work / "archive"))
         env.start()
         self.addCleanup(env.stop)
 

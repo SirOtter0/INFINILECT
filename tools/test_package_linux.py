@@ -487,6 +487,13 @@ exit 1
         with self.assertRaisesRegex(ValueError, self.own.name):
             package_linux.inventory()
 
+    def test_unapproved_project_class_even_if_both_copies_agree(self):
+        with zipfile.ZipFile(self.own, "a") as jar:
+            jar.writestr("org/infinilect/Unexpected.class", b"synthetic fixture")
+        shutil.copyfile(self.own, self.root / "app/build/libs/app-desktop-0.1.1.jar")
+        with self.assertRaisesRegex(ValueError, "Project JAR mismatch"):
+            package_linux.inventory()
+
     def test_native_checksum(self):
         self.native.write_bytes(b"modified")
         with self.assertRaisesRegex(ValueError, "Skiko"):

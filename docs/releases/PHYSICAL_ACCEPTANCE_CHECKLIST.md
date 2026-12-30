@@ -16,6 +16,19 @@ Una hoja por combinación de dispositivo, sistema y SHA-256 del artefacto. Regis
 
 ## Windows
 
+Repetir por separado en Windows 10 y Windows 11 x64, anotando edición y
+soporte vigente. Usar cuentas desechables o máquinas virtuales limpias para
+la prueba de requisitos. No desinstalar componentes del equipo habitual.
+Empezar sin Visual C++ v14 x64 si existe una imagen en ese estado. Registrar
+el mensaje de arranque y confirmar que no se ha alterado el perfil.
+Instalar o reparar el [paquete de Microsoft](../INSTALLATION.md#windows)
+con autorización del propietario del dispositivo. Registrar versión y firma
+del instalador. Comprobar que el ZIP carece de las 49 DLL y que el equipo
+resuelve las bibliotecas desde el sistema, incluso sin un JDK en PATH.
+Hacer diez ciclos de apertura y cierre con el requisito satisfecho.
+Comparar además los ajustes de página doble, dirección, zoom, canal del
+actualizador, las cuatro importaciones y la copia restaurada sin conexión.
+
 Para v0.1.1 iniciar el ensayo con los archivos publicados de v0.1.0 y el perfil sintético descrito arriba. Comparar el perfil antes y después del cambio de carpeta. Comprobar diez cierres normales adicionales del ZIP extraído, también con un PDF abierto y durante una operación cancelable. Verificar procesos residuales, persistencia al reiniciar y restauración en una cuenta de prueba. Registrar por separado Windows 11 físico y el servidor de CI.
 
 Usar una cuenta de Windows dedicada, un directorio de extracción nuevo y datos sintéticos. Registrar versión de Windows, CPU, RAM, antivirus, unidad de almacenamiento y versión del ejecutable. Conservar la distribución validada anterior y copiar con la aplicación cerrada los datos del perfil de prueba antes del ensayo.
