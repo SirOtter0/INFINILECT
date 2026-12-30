@@ -15,10 +15,11 @@ import tarfile
 import tempfile
 import zipfile
 
+import project_references as references
 import temurin
 
 from distribution import (FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
-                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, reviewed_hashes, table, write_inventory)
+                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, table, write_inventory)
 
 WINDOWS = platform.system() == "Windows"
 SYSTEM = "windows" if WINDOWS else "linux"
@@ -192,10 +193,9 @@ def check_project_resources(path, module):
 def check_jars(jars, version, stub):
     # Independent code review baseline. A locally changed JAR and Gradle
     # output must still match bytes approved before this build.
-    approved = reviewed_hashes(ROOT / "packaging/desktop-project.sha256")
-    outputs = {f"{name}-{version}.jar": (module, ROOT / module / "build/libs" / f"{name}-{version}.jar")
-               for module, name in (("app", "app-desktop"), ("core", "core-jvm"), ("desktopApp", "desktopApp"))}
-    compare_names("Project code", outputs, approved)
+    outputs = references.jars(ROOT, version)
+    compiled = {name: digest(path) for name, (_, path) in outputs.items()}
+    references.verify(ROOT, {references.DESKTOP: compiled})
     remaining = reviewed_artifacts(ROOT, SYSTEM)
     if jars.count(stub.name) != 1:
         raise ValueError(f"Expected one Skiko runtime stub in classpath: {stub.name}")
@@ -221,7 +221,7 @@ def check_jars(jars, version, stub):
         checksum = hashlib.sha256(data).hexdigest()
         if artifact in outputs:
             module, output = outputs.pop(artifact)
-            if not output.is_file() or checksum != digest(output) or checksum != approved[artifact]:
+            if not output.is_file() or checksum != digest(output) or checksum != compiled[artifact]:
                 raise ValueError(f"Project JAR mismatch {jar}")
             check_project_resources(path, module)
             project[artifact] = path

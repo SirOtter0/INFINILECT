@@ -43,25 +43,27 @@ El certificado de distribución Android tiene como titular CN=INFINILECT, clave 
 30:2F:FB:1D:4D:24:8F:07:01:CD:FE:86:65:27:50:64:52:DB:90:C3:DF:13:69:03:48:10:C3:60:45:A9:56:55
 ~~~
 
-Con Android Build Tools, verificar primero la firma y el certificado del archivo recibido. La herramienta puede mostrar `Signer #1` o `V3.0 Signer:` según la versión. Ante otro formato detener el ensayo y revisar la salida.
+La comprobación automática anterior es obligatoria. Para inspección manual,
+asignar $apk a la copia firmada y $bt a Build Tools 37.0.0. Conservar ambos
+informes completos y detenerse ante cualquier error.
 
 ~~~powershell
-$expected = '302FFB1D4D248F0701CDFE866527506452DB90C3DF1369034810C36045A95655'
-$result = & "$bt/apksigner.bat" verify --verbose --print-certs $apk
+& "$bt/apksigner.bat" verify --verbose --print-certs $apk
 if ($LASTEXITCODE) { throw 'Firma APK inválida' }
-$result
-$digests = @($result | ForEach-Object {
-    if ($_ -match '^(?:Signer #\d+|V3\.0 Signer:) certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$') {
-        $Matches[1].Replace(':','').ToUpperInvariant()
-    }
-})
-if (-not ($result -match '^Number of signers:\s*1\s*$')) { throw 'Se esperaba un solo firmante' }
-if (-not ($result -match '^Verified using v2 scheme .*:\s*true\s*$')) { throw 'Falta firma v2' }
-if (-not ($result -match '^Verified using v3 scheme .*:\s*true\s*$')) { throw 'Falta firma v3' }
-if ($digests.Count -ne 1 -or $digests[0] -ne $expected) { throw 'Firmante inesperado' }
+& "$bt/apksigner.bat" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 27 $apk
+if ($LASTEXITCODE) { throw 'Firma v2 inválida' }
 ~~~
 
-Asignar $apk al archivo recibido y $bt a las Build Tools. Confirmar v2 y v3 para las APK de esta distribución y revisar paquete y versión antes de instalar. Esta referencia identifica al firmante actual. Cualquier rotación futura exige comprobar el linaje autorizado. El hash SHA-256 de la APK completa se comprueba por separado.
+El informe general debe verificar v2 y v3 y muestra el certificado
+`V3.0 Signer:`. El segundo reproduce las API 26 y 27, anteriores a v3,
+y muestra `V2 Signer:`. Cada informe debe tener exactamente un firmante
+y el mismo certificado aprobado. También se reconoce la etiqueta genérica
+`Signer #1` para el bloque completo. Solo en el segundo informe se admite
+el aviso concreto de referencia al esquema 3 desconocido para esas API.
+La política de esta versión rechaza esquemas adicionales, rotaciones,
+bloques repetidos y formatos desconocidos. Revisar cualquier cambio de
+herramienta o linaje por separado. El SHA-256 del archivo completo se
+comprueba de forma independiente.
 
 ## Comparación previa del candidato
 
