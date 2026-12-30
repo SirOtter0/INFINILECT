@@ -2,9 +2,10 @@
 
 The Java notices are under [runtime/legal](runtime/legal/java.base/LICENSE).
 Keep the entire runtime, including the module references to java.base.
-Temurin supplies Microsoft's [Visual C++](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170)
-and [Universal C Runtime](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment?view=msvc-170)
-DLLs alongside its own DLLs. Those Microsoft components retain their own terms.
+Windows 10 or 11 x64 supplies the [Universal C Runtime](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment).
+The ZIP excludes the Microsoft UCRT and Visual C++ DLLs found in the full
+Temurin image. See WINDOWS.txt. Obtain the [Visual C++ v14 Redistributable x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+directly from Microsoft under its installer terms. Use 14.40.33810.0 or newer.
 The DirectWrite service belongs to Windows. The separate `app/icudtl.dat`
 file contains the [ICU data](third-party/icu-LICENSE.txt) delivered with
 Skiko. Keep it alongside the DLL and its SHA-256 file.

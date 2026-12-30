@@ -12,7 +12,7 @@ import subprocess
 import zipfile
 
 from distribution import (CODE, FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
-                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, write_inventory)
+                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, reviewed_hashes, write_inventory)
 
 BUILD = ROOT / "androidApp/build"
 DEFAULT_APK = BUILD / "outputs/apk/release/androidApp-release-unsigned.apk"
@@ -44,20 +44,14 @@ def elf_loads(data):
 
 def expected_payload(revision):
     reviewed_artifacts(ROOT, "android")
-    expected = {}
-    manifest = ROOT / "packaging/android-payload.sha256"
-    for line in manifest.read_text(encoding="utf-8").splitlines():
-        sha, name = line.split("  ", 1)
-        if name in expected or not re.fullmatch("[a-f0-9]{64}", sha):
-            raise ValueError(f"Invalid Android payload review {name}")
-        expected[name] = sha
+    expected = reviewed_hashes(ROOT / "packaging/android-payload.sha256")
     expected.update({"assets/" + name: sha for name, sha in FONTS.items()})
     for path in list(notices(ROOT, "android").values()) + [ROOT / "packaging/android-runtime.tsv"]:
         expected["assets/licenses/" + path.name] = digest(path)
     expected["assets/licenses/SOURCE"] = hashlib.sha256(f"{REPO}/tree/{revision}\n".encode()).hexdigest()
     for name in STRINGS:
         expected["assets/" + name] = digest(prepared_string(ROOT, name))
-    # These bytes vary with the revision. Compare them with the outputs of
+    # Also compare the generated payload with the outputs of
     # the preceding AGP tasks, before packaging. Revisit paths on AGP upgrades.
     intermediates = BUILD / "intermediates"
     dex = intermediates / "dex/release/mergeDexRelease"
@@ -69,6 +63,13 @@ def expected_payload(revision):
     with zipfile.ZipFile(resources) as archive:
         for name in ("AndroidManifest.xml", "resources.arsc"):
             expected[name] = hashlib.sha256(archive.read(name)).hexdigest()
+    reviewed = reviewed_hashes(ROOT / "packaging/android-generated.sha256")
+    generated = {"classes.dex", "classes2.dex", "classes3.dex", "AndroidManifest.xml", "resources.arsc",
+                 "assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm", *("assets/" + n for n in STRINGS)}
+    compare_names("Generated Android content", generated, reviewed)
+    for name in generated:
+        if expected[name] != reviewed[name]:
+            raise ValueError(f"Generated Android output differs from approved content {name}")
     vcs = intermediates / "version_control_info_file/release/extractReleaseVersionControlInfo/version-control-info.textproto"
     if vcs.read_text(encoding="utf-8").splitlines() != [
         "repositories {", "  system: GIT", '  local_root_path: "$PROJECT_DIR"', f'  revision: "{revision}"', "}"
@@ -89,9 +90,15 @@ def check_container(apk, archive):
         for item in sorted(archive.infolist(), key=lambda entry: entry.header_offset):
             if item.header_offset != end or item.flag_bits or item.extra or item.comment:
                 raise ValueError(f"Unexpected APK container data at {item.filename}")
-            stream.seek(end + 26)  # Name and extra lengths in the local file header.
-            name, padding = struct.unpack("<HH", stream.read(4))
-            stream.seek(name, os.SEEK_CUR)
+            stream.seek(end)
+            *fields, length, padding = struct.unpack("<4s5H3I2H", stream.read(30))
+            year, month, day, hour, minute, second = item.date_time
+            date = ((year - 1980) << 9) | (month << 5) | day
+            time = (hour << 11) | (minute << 5) | (second // 2)
+            if fields != [b"PK\x03\x04", item.extract_version | (item.reserved << 8), item.flag_bits,
+                          item.compress_type, time, date, item.CRC, item.compress_size, item.file_size] or (
+                    stream.read(length) != item.filename.encode("ascii")):
+                raise ValueError(f"APK local header differs from central directory at {item.filename}")
             if any(stream.read(padding)):
                 raise ValueError(f"Unexpected APK container padding at {item.filename}")
             end = stream.tell() + item.compress_size

@@ -9,7 +9,9 @@ import org.infinilect.app.downloads.*
 import org.infinilect.app.imports.*
 import org.infinilect.app.progress.*
 import org.infinilect.app.reader.epub.*
+import org.infinilect.app.reader.page.*
 import org.infinilect.app.reader.pdf.smallPdf
+import org.infinilect.app.updates.*
 import org.infinilect.app.ui.*
 import org.infinilect.core.*
 
@@ -43,6 +45,18 @@ object ProfileUpgradeProbe {
         val epub = EpubReaderPreferences(EpubReaderSettings(translationTarget = "es"), 123)
         val appearance = FileApplicationAppearanceStore(profile.resolve(APPLICATION_APPEARANCE_DIRECTORY))
         val reader = FileEpubReaderSettingsStore(profile.resolve(EPUB_SETTINGS_DIRECTORY_NAME))
+        val pages = FilePageReaderSettingsStore(profile.resolve(PAGE_SETTINGS_DIRECTORY_NAME))
+        val layout = PageReaderPreferences(PageReaderSettings(PageReadingMode.PAGED_RTL, PageLayout.DOUBLE, PageFit.WIDTH), 145)
+        val updates = GitHubUpdates(sandbox.resolve("cache"), object : UpdateInstaller {
+            override val installationSupported = false
+            override val installed = DESKTOP_BUILD
+            override suspend fun inspect(file: Path): ApkIdentity = error("Unexpected APK inspection")
+            override suspend fun handoff(file: Path): InstallHandoff = error("Unexpected installation")
+            override suspend fun automaticAllowed() = false
+            override fun requestPermission() = error("Unexpected permission request")
+            override fun openOfficialPage() = error("Unexpected navigation")
+        }, preferencesDirectory = profile.resolve("updates-v1"))
+        val options = UpdatePreferences(UpdateChannel.BETA, true, 200, 190, UpdateStage.CURRENT, "v0.1.0")
         val progress = FileReadingProgressStore(progressPath)
         val db = SqlCollectionsStore({ desktopCollectionsDriver(desktopCollectionsFile(progressPath)) })
         val source = OfflineFixtureSource()
@@ -54,7 +68,7 @@ object ProfileUpgradeProbe {
         val snapshot = PublicationSnapshot.from(text)
         val owner = OfflineFixtureOwner(sandbox.resolve("work"), source, realPdf = true)
         val downloads = FileOfflineDownloads(profile.resolve(OFFLINE_DIRECTORY), listOf(source), owner.validator)
-        val imports = FileLocalPublicationSource(profile.resolve(IMPORT_DIRECTORY_NAME), owner.text, owner.epub, owner.pages)
+        val imports = FileLocalPublicationSource(profile.resolve(IMPORT_DIRECTORY_NAME), owner.text, owner.epub, owner.pages, pdf = owner.pdf)
         fun positions(advanced: Boolean): List<ReadingProgress> {
             val content = source.data.getValue(text.id).second.decodeToString()
             val length = content.codePointCount(0, content.length).toLong()
@@ -80,7 +94,11 @@ object ProfileUpgradeProbe {
                 val tag = value(db.library.createTag("Ciència 📚"))
                 value(db.library.organize(setOf(text.id), LibraryOrganizationChange(LibraryReadingState.PAUSED, true, setOf(tag.id))))
                 for (entry in positions(false)) check(progress.save(entry))
-                imports.import(LocalFileSelection("prova.txt") { source.loadResource(text.resources.single()) })
+                check(pages.save(layout))
+                updates.savePreferences(options)
+                for ((publication, extension) in books.zip(listOf("txt", "epub", "cbz", "pdf"))) {
+                    imports.import(LocalFileSelection("prova.$extension") { source.loadResource(publication.resources.single()) })
+                }
                 check(downloads.load().entries.isEmpty())
                 for (p in books) {
                     val pending = downloads.pending(downloads.offers(p.id).single())
@@ -99,9 +117,14 @@ object ProfileUpgradeProbe {
             for (expected in positions(phase == "reopen")) {
                 check(progress.get(expected.id) == expected) { "Position mismatch in $phase for ${expected.id.format}" }
             }
-            val imported = imports.search("*", null).publications.single()
-            val payload = imports.loadResource(imported.resources.single()).readBytes(65536)
-            check(payload.contentEquals(source.data.getValue(text.id).second))
+            check(pages.load() == layout && updates.loadPreferences() == options)
+            val imported = imports.search("*", null).publications
+            check(imported.size == books.size)
+            val importedBytes = books.associate { publication ->
+                val format = publication.resources.single().format
+                val item = imported.single { it.resources.single().format == format }
+                format to imports.loadResource(item.resources.single()).readBytes(1024 * 1024)
+            }
             val saved = downloads.load()
             check(!saved.damagedRecords && saved.entries.size == books.size)
             for (p in books) {
@@ -111,6 +134,7 @@ object ProfileUpgradeProbe {
                 try {
                     val bytes = copy.loader.load(copy.publication.resources.single()).readBytes(1024 * 1024)
                     check(copy.publication.id == p.id && bytes.size.toLong() == entry.size)
+                    check(bytes.contentEquals(importedBytes.getValue(entry.format)))
                     if (seed) check(bytes.contentEquals(source.data.getValue(p.id).second))
                     println("retained ${entry.format} ${checkNotNull(entry.sha256)}")
                 } finally { copy.close() }
@@ -118,11 +142,12 @@ object ProfileUpgradeProbe {
             check(calls == (source.opens to source.metadataCalls))
             if (phase == "upgrade") for (entry in positions(true)) check(progress.save(entry))
         } finally {
+            updates.close()
             imports.close()
             downloads.close()
             owner.close()
             db.close()
         }
-        println("$phase OK: profile, languages, EPUB settings, library, history, tag, favorite, state, import, four locators and offline formats")
+        println("$phase OK: profile, languages, EPUB, pages, updater, library, history, tag, favorite, state, four imports, four locators and offline formats")
     }
 }

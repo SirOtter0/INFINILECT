@@ -103,7 +103,7 @@ class AppImageTest(unittest.TestCase):
 
         # Only the external tool outputs are synthetic. Run the real inventory and tar writer.
         jdk = root / "jdk"
-        env = patch.dict(os.environ, JAVA_HOME=str(jdk), GRADLE_USER_HOME=str(root / "gradle-home"), FAKE_STATUS="",
+        env = patch.dict(os.environ, JAVA_HOME=str(jdk), GRADLE_USER_HOME=str(root / "gradle-home"), FAKE_STATUS="", INFINILECT_REVISION=self.commit,
                          PATH=f"{root}/bin:{os.environ['PATH']}")
         env.start()
         self.addCleanup(env.stop)
@@ -111,6 +111,7 @@ class AppImageTest(unittest.TestCase):
 case "$1" in
     status) printf '%s' "$FAKE_STATUS" ;;
     rev-parse) echo {self.commit} ;;
+    ls-files) exit 0 ;;
     *) exit 1 ;;
 esac
 """.encode(), 0o700)
@@ -130,6 +131,11 @@ done
 exit 1
 """, 0o700)
         self.runtime = build / "compose/tmp/main/runtime"
+        # Synthetic toolchain and JARs have their own fixed test references.
+        # The real archive verification has separate integration and unit tests.
+        toolchain = patch.object(package_linux.temurin, "verify_environment")
+        toolchain.start()
+        self.addCleanup(toolchain.stop)
         self.references = [jdk / "reference", self.runtime, image / "lib/runtime"]
         for directory in self.references:
             self.write(directory / "legal/java.base/LICENSE", b"license")
@@ -164,6 +170,8 @@ exit 1
                         jar.writestr(resource, b"strings")
                         self.write(prepared_string(root, resource), b"strings")
             jars.append(compose_jar(output.stem, output.read_bytes()))
+        pinned = "".join(f"{package_linux.digest(jar)}  {jar.name.rsplit('-', 1)[0]}.jar\n" for jar in jars)
+        self.write(root / "packaging/desktop-project.sha256", pinned.encode())
         self.own = jars[1]
 
         artifacts = []

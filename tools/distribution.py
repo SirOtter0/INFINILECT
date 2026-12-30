@@ -2,6 +2,7 @@
 """Offline review data shared by the Desktop and Android release checks."""
 from dataclasses import dataclass
 import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -44,7 +45,32 @@ def commit(root):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Invalid source revision")
+    if revision != os.environ.get("INFINILECT_REVISION"):
+        raise ValueError("HEAD differs from the authorized INFINILECT_REVISION")
+    flags = subprocess.check_output(["git", "ls-files", "-v", "-z"], cwd=root)
+    if any(not entry.startswith(b"H ") for entry in flags.split(b"\0") if entry):
+        raise ValueError("Unexpected index flags, including skip-worktree or assume-unchanged")
+    # Include ignored files. Allow only top-level generated directories, never
+    # a directory named build inside a source set, resource tree or tooling.
+    outputs = {".gradle/", ".kotlin/", "build/", "core/build/", "app/build/",
+               "desktopApp/build/", "androidApp/build/"}
+    others = subprocess.check_output(["git", "ls-files", "-o", "--directory", "-z"], cwd=root)
+    for name in others.decode("utf-8").split("\0"):
+        if name and name not in outputs:
+            raise ValueError(f"Unexpected ignored or untracked input {name}")
     return revision
+
+
+def reviewed_hashes(path):
+    result = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        sha, name = line.split("  ", 1)
+        if name in result or not re.fullmatch("[a-f0-9]{64}", sha):
+            raise ValueError(f"Invalid digest or duplicate entry {name}")
+        result[name] = sha
+    if not result:
+        raise ValueError(f"Empty review {path}")
+    return result
 
 
 def compare_names(context, actual, expected):

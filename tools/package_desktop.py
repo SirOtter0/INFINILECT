@@ -15,8 +15,10 @@ import tarfile
 import tempfile
 import zipfile
 
+import temurin
+
 from distribution import (FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
-                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, write_inventory)
+                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, reviewed_hashes, table, write_inventory)
 
 WINDOWS = platform.system() == "Windows"
 SYSTEM = "windows" if WINDOWS else "linux"
@@ -34,9 +36,9 @@ EXECUTABLES = {"INFINILECT", "bin/desktopApp", "lib/libapplauncher.so",
 
 # Review both ports on JDK changes. The Windows legal files use textual
 # references to java.base where Linux jpackage materializes links.
-JDK_BUILD = "21.0.13.1+2"
-JDK_SOURCE = "8799347eca78943c35c07c3b1842df37f0467f11"
-BUILD_SOURCE = "8d9fd6fa96e5066571a13823b07c2934e5958d8b"
+JDK_BUILD = temurin.BUILD
+JDK_SOURCE = temurin.JDK_SOURCE
+BUILD_SOURCE = temurin.BUILD_SOURCE
 LEGAL_HASH = {
     "linux": "1a443017d1c8b8f2888674ba500125fad69af2818787bdee1939de2c66b9f3de",
     "windows": "2461747d7f7178a10d589a2f567736162a494047d52bb29334e5a6f4bc9f8e10",
@@ -60,7 +62,12 @@ def source_info():
             f"git clone {REPO}.git\n"
             f"git -C INFINILECT checkout --detach {revision}\n"
             f"{REPO}/archive/{revision}.zip\n"
-            "See docs/INSTALLATION.md in that checkout for build instructions.\n\n"
+            "Use docs/releases/BUILD.md. Obtain the following source assets at the same download location:\n"
+            f"INFINILECT-{VERSION}-{revision}.tar.gz\n"
+            "OpenJDK21U-jdk-sources_21.0.13.1_2.tar.gz\n"
+            "temurin-build-8d9fd6fa96e5.tar.gz\n"
+            "Check SHA256SUMS-sources.txt and SOURCES.md alongside the binaries.\n"
+            f"Build JDK: {' '.join(temurin.ARCHIVES[platform.system()])}\n\n"
             f"Temurin runtime source: https://github.com/adoptium/jdk21u/tree/{JDK_SOURCE}\n"
             f"Build scripts: https://github.com/adoptium/temurin-build/tree/{BUILD_SOURCE}\n"
             f"Temurin build: jdk-{JDK_BUILD}\n"
@@ -84,6 +91,7 @@ def check_windows_launcher(jdk, temp, reference, version, desktop):
 
 
 def check_jdk(version, desktop):
+    temurin.verify_environment()
     jdk = java_home()
     if not WINDOWS:
         with zipfile.ZipFile(jdk / "jmods/jdk.jpackage.jmod") as jmod:
@@ -182,10 +190,12 @@ def check_project_resources(path, module):
 
 
 def check_jars(jars, version, stub):
-    # Compare project JARs with Gradle outputs. This does not detect a
-    # compromised build producing both copies.
+    # Independent code review baseline. A locally changed JAR and Gradle
+    # output must still match bytes approved before this build.
+    approved = reviewed_hashes(ROOT / "packaging/desktop-project.sha256")
     outputs = {f"{name}-{version}.jar": (module, ROOT / module / "build/libs" / f"{name}-{version}.jar")
                for module, name in (("app", "app-desktop"), ("core", "core-jvm"), ("desktopApp", "desktopApp"))}
+    compare_names("Project code", outputs, approved)
     remaining = reviewed_artifacts(ROOT, SYSTEM)
     if jars.count(stub.name) != 1:
         raise ValueError(f"Expected one Skiko runtime stub in classpath: {stub.name}")
@@ -211,7 +221,7 @@ def check_jars(jars, version, stub):
         checksum = hashlib.sha256(data).hexdigest()
         if artifact in outputs:
             module, output = outputs.pop(artifact)
-            if not output.is_file() or checksum != digest(output):
+            if not output.is_file() or checksum != digest(output) or checksum != approved[artifact]:
                 raise ValueError(f"Project JAR mismatch {jar}")
             check_project_resources(path, module)
             project[artifact] = path
@@ -349,6 +359,30 @@ def omit_windows_import_libraries(entries):
         del entries[name]
 
 
+def windows_payload(entries):
+    # Compare the complete runtime first, including each DLL we will omit.
+    policies = {}
+    for action, path, sha in table(ROOT / "packaging/windows-runtime.tsv", "action path sha256"):
+        if path in policies or action not in ("system", "retain"):
+            raise ValueError(f"Invalid Windows policy {path}")
+        policies[path] = (action, sha)
+    compare_names("Windows runtime DLLs", (p for p in entries if p.startswith("runtime/") and
+                  p.lower().endswith(".dll")), policies)
+    excluded = set()
+    for path, (action, sha) in policies.items():
+        if digest(entries[path]) != sha:
+            raise ValueError(f"Unexpected Windows runtime DLL {path}")
+        if action == "system":
+            excluded.add(path)
+    vc = {"runtime/bin/" + name for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")}
+    ucrt = {"runtime/bin/ucrtbase.dll"} | {n for n in policies if n.startswith("runtime/bin/api-ms-")}
+    if len(ucrt) != 46 or len(policies) != 68 or excluded != vc | ucrt:
+        raise ValueError("Review Windows system DLLs")
+    for path in excluded:
+        del entries[path]
+    entries["WINDOWS.txt"] = ROOT / "tools/WINDOWS.txt"
+
+
 def write_zip(archive, base, entries):
     with zipfile.ZipFile(archive, "w") as out:
         for name, path in sorted(entries.items()):
@@ -461,6 +495,7 @@ def prepared_entries(temp):
     omit_empty_skiko_jar(entries, temp)
     if WINDOWS:
         omit_windows_import_libraries(entries)
+        windows_payload(entries)
     texts = [entries.pop(f"packaging/{part}.md").read_bytes() for part in ("desktop", SYSTEM)]
     for name, content in (("SOURCE", source_text.encode()), ("THIRD_PARTY_NOTICES.md", b"\n".join(texts)),
                           ("COMPONENTS.tsv", components.encode())):

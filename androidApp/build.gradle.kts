@@ -9,7 +9,10 @@ plugins {
     id("com.android.application")
     kotlin("plugin.compose")
 }
+// Verification must not need any developer or debug signing identity.
+val unsignedDebug = providers.gradleProperty("infinilect.unsignedDebug").orNull == "true"
 android {
+    if (unsignedDebug) buildTypes.getByName("debug").signingConfig = null
     namespace = "org.infinilect.app"
     compileSdk = 37
     defaultConfig {
@@ -114,7 +117,8 @@ tasks.register("verifyDebugLanguageResources") {
     group = "verification"
     description = "Verify all shipped interface languages in the assembled debug APK."
     dependsOn("assembleDebug")
-    val apk = layout.buildDirectory.file("outputs/apk/debug/androidApp-debug.apk")
+    val debugName = if (unsignedDebug) "androidApp-debug-unsigned.apk" else "androidApp-debug.apk"
+    val apk = layout.buildDirectory.file("outputs/apk/debug/$debugName")
     val preparedResources = project(":app").layout.buildDirectory.dir("generated/compose/resourceGenerator/preparedResources/commonMain/composeResources")
     inputs.file(apk)
     inputs.dir(preparedResources)
