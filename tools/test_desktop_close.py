@@ -289,7 +289,9 @@ def environment(profile):
         env.setdefault("XAUTHORITY", str(Path.home() / ".Xauthority"))
     if sys.platform == "win32":
         # No toolchain or third-party runtime on the search path.
-        system = Path(env["SystemRoot"])
+        # Windows normalizes os.environ keys to uppercase. Its copy is a
+        # regular dict, so lookups there are case-sensitive.
+        system = Path(env["SYSTEMROOT"])
         env["PATH"] = os.pathsep.join(map(str, (system / "System32", system)))
         env.pop("JAVA_HOME", None)
     for name in ("HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",

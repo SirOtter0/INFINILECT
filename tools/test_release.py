@@ -130,6 +130,14 @@ class PrivateBuild(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_signed.verify_report(report.replace(old, new))
 
+    def test_windows_launch_uses_only_system_path(self):
+        system = self.work / "Windows"
+        with patch.object(test_desktop_close.sys, "platform", "win32"), patch.dict(
+                os.environ, SYSTEMROOT=str(system), JAVA_HOME="toolchain", PATH="external"):
+            env = test_desktop_close.environment(self.work)
+        self.assertEqual(env["PATH"].split(os.pathsep), [str(system / "System32"), str(system)])
+        self.assertNotIn("JAVA_HOME", env)
+
     def test_missing_windows_runtime(self):
         for name in ("ucrtbase", "msvcp140", "vcruntime140", "vcruntime140_1"):
             with self.assertRaisesRegex(RuntimeError, name):
