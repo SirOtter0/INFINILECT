@@ -275,10 +275,25 @@ class Windows:
         self.release(self.job)
 
 
+def windows_prerequisites(system32):
+    for name in ("ucrtbase", "msvcp140", "vcruntime140", "vcruntime140_1"):
+        dll = system32 / (name + ".dll")
+        if not dll.is_file() or not dll.stat().st_size:
+            raise RuntimeError(f"Missing {dll}. See WINDOWS.txt for Windows Update and the official x64 installer")
+        print(f"Found system {dll}", flush=True)
+
+
 def environment(profile):
     env = os.environ.copy()
     if sys.platform == "linux":
         env.setdefault("XAUTHORITY", str(Path.home() / ".Xauthority"))
+    if sys.platform == "win32":
+        # No toolchain or third-party runtime on the search path.
+        # Windows normalizes os.environ keys to uppercase. Its copy is a
+        # regular dict, so lookups there are case-sensitive.
+        system = Path(env["SYSTEMROOT"])
+        env["PATH"] = os.pathsep.join(map(str, (system / "System32", system)))
+        env.pop("JAVA_HOME", None)
     for name in ("HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
                  "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
         directory = profile / name
@@ -436,6 +451,8 @@ def main():
     app = args.executable.resolve()
     if not app.is_file() or not os.access(app, os.X_OK):
         parser.error(f"Cannot execute {app}")
+    if sys.platform == "win32" and (app.parent / "WINDOWS.txt").is_file():
+        windows_prerequisites(Path(os.environ["SystemRoot"]) / "System32")
     for number in range(1, args.repetitions + 1):
         print(f"Close {number}/{args.repetitions} - {app}", flush=True)
         with tempfile.TemporaryDirectory(prefix="infinilect-close-") as tmp:

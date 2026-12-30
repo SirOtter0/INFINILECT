@@ -26,39 +26,57 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
-        with:
-          distribution: temurin
-          java-version: '21'
+      - name: Record a reproducible source revision
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Retain coverage of the proposed merge. Prefer the durable branch
+          # commit in SOURCE only when the complete trees are identical.
+          git rev-parse HEAD HEAD^{tree} "$PR_HEAD" "$PR_HEAD^{tree}"
+          if [ "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$PR_HEAD^{tree}")" ]; then
+            git switch --detach "$PR_HEAD"
+          fi
+          git rev-parse HEAD
+      - name: Provision exact Temurin archive and check every installed entry
+        run: |
+          echo "INFINILECT_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/r/g" >> "$GITHUB_ENV"
+          python3 -B tools/temurin.py --install "$RUNNER_TEMP/j"
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
-          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0'
           log-accepted-android-sdk-licenses: false
       - name: Verify Gradle wrapper and localized resources
         run: |
           printf '%s  %s\n' 7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d gradle/wrapper/gradle-wrapper.jar | sha256sum --check
-          python3 tools/check_localization.py
+          python3 -B tools/check_localization.py
+          python3 -B tools/test_release.py -v
           test -s gradle/verification-metadata.xml
-      - name: Test, build and lint with strict dependency verification
+      - name: Isolate Git inputs, test both targets, lint debug and release, build and package
+        run: python3 -I -B tools/release_build.py "$INFINILECT_REVISION" "$RUNNER_TEMP/r"
+      - name: Verify the unsigned release APK and its notices
         run: |
-          ./gradlew --dependency-verification strict --no-daemon --console=plain --max-workers=2 --continue \
-            :core:jvmTest :core:testAndroidHostTest :app:desktopTest :app:testAndroidHostTest \
-            :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:check \
-            :androidApp:lintRelease :androidApp:verifyDebugLanguageResources :desktopApp:createDistributable
+          cd "$RUNNER_TEMP/r/src"
+          python3 -B tools/check_android.py androidApp/build/distributions/*.apk
       - name: Test and verify the Linux portable archive
         if: matrix.os == 'ubuntu-24.04'
         run: |
+          cd "$RUNNER_TEMP/r/src"
           grep '^IMPLEMENTOR_VERSION=' "$JAVA_HOME/release"
           python3 -B tools/test_package_linux.py -v
           python3 -B tools/package_linux.py
           (cd desktopApp/build/distributions && sha256sum --check INFINILECT-*-linux-x86_64.tar.gz.sha256)
+          python3 -B tools/package_linux.py --verify desktopApp/build/distributions/INFINILECT-*-linux-x86_64.tar.gz
           report=$(python3 -B tools/package_linux.py --report desktopApp/build/distributions/INFINILECT-*-linux-x86_64.tar.gz)
           echo "::notice title=Linux portable archive::$report"
       - name: Close the portable Linux application ten times
         if: matrix.os == 'ubuntu-24.04'
         timeout-minutes: 8
         run: |
+          cd "$RUNNER_TEMP/r/src"
           python3 -B tools/test_desktop_close_linux.py -v
           dest=$(mktemp -d)
           tar -xzf desktopApp/build/distributions/INFINILECT-*-linux-x86_64.tar.gz -C "$dest"
@@ -66,13 +84,81 @@ jobs:
       - name: Close the Windows application ten times
         if: matrix.os == 'windows-2022'
         timeout-minutes: 8
-        run: python3 -B tools/test_desktop_close.py desktopApp/build/compose/binaries/main/app/desktopApp/desktopApp.exe 10
+        run: |
+          cd "$RUNNER_TEMP/r/src"
+          python3 -B tools/test_desktop_close.py desktopApp/build/compose/binaries/main/app/desktopApp/desktopApp.exe 10
+      - name: Record the installed x64 Visual C++ runtime versions
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: |
+          foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            $item = Get-Item -LiteralPath (Join-Path ([Environment]::SystemDirectory) $dll) -ErrorAction Stop
+            $info = $item.VersionInfo
+            Write-Output "$($item.FullName) $($info.FileVersion)"
+            if ($info.FileMajorPart -ne 14 -or $info.FileMinorPart -lt 42) { throw "Review Visual C++ runtime $dll" }
+          }
+      - name: Build, verify and close the extracted Windows ZIP ten times
+        if: matrix.os == 'windows-2022'
+        timeout-minutes: 10
+        run: |
+          cd "$RUNNER_TEMP/r/src"
+          grep '^IMPLEMENTOR_VERSION=' "$JAVA_HOME/release"
+          python3 -B tools/package_desktop.py
+          (cd desktopApp/build/distributions && sha256sum --check INFINILECT-*-windows-x64.zip.sha256)
+          python3 -B tools/package_desktop.py --verify desktopApp/build/distributions/INFINILECT-*-windows-x64.zip
+          dest=$(mktemp -d)
+          python3 -m zipfile -e desktopApp/build/distributions/INFINILECT-*-windows-x64.zip "$dest"
+          if find "$dest" -type f \( -iname 'api-ms-*.dll' -o -iname 'ucrtbase.dll' -o -iname 'msvcp*.dll' -o -iname 'vcruntime*.dll' \) | grep .; then
+            exit 1
+          fi
+          python3 -B tools/test_desktop_close.py "$dest"/INFINILECT-*-windows-x64/desktopApp.exe 10
+      - name: Reject tampered Desktop and Android packages
+        run: |
+          cd "$RUNNER_TEMP/r/src"
+          python3 -B tools/test_distribution.py --artifacts -v
+      - name: Upgrade and restore a synthetic v0.1.0 profile in separate JVMs
+        run: |
+          cd "$RUNNER_TEMP/r/src"
+          previous="$RUNNER_TEMP/INFINILECT-0.1.0-windows-x64.zip"
+          curl --fail --silent --show-error --location --retry 3 -o "$previous" \
+            https://github.com/SirOtter0/INFINILECT/releases/download/v0.1.0/INFINILECT-0.1.0-windows-x64.zip
+          python3 -B tools/test_profile_upgrade.py "$previous"
+      - name: Collect matching source once for both platforms
+        if: matrix.os == 'ubuntu-24.04' && env.INFINILECT_REVISION == github.event.pull_request.head.sha && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')
+        run: |
+          cd "$RUNNER_TEMP/r/src"
+          python3 -B tools/source_assets.py "$RUNNER_TEMP/sources"
+          (cd "$RUNNER_TEMP/sources" && sha256sum --check SHA256SUMS-sources.txt)
+      - name: Retain corresponding source with the review run
+        if: matrix.os == 'ubuntu-24.04' && env.INFINILECT_REVISION == github.event.pull_request.head.sha && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sources-${{ github.event.pull_request.head.sha }}
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: ${{ runner.temp }}/sources/*
+      - name: Retain only the tested candidate without Microsoft runtime DLLs
+        if: env.INFINILECT_REVISION == github.event.pull_request.head.sha && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.os }}-candidate-${{ github.event.pull_request.head.sha }}
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/r/src/desktopApp/build/distributions/INFINILECT-*
+            ${{ runner.temp }}/r/src/androidApp/build/distributions/INFINILECT-*
       - name: Report library and offline reader timings
         if: always()
         run: |
+          if [ -d "$RUNNER_TEMP/r/src" ]; then cd "$RUNNER_TEMP/r/src"; fi
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
+          for module, name in (("app","desktopTest"), ("core","jvmTest"), ("app","testAndroidHostTest"), ("core","testAndroidHostTest")):
+              suites = [ET.parse(p).getroot() for p in (Path(module)/"build/test-results"/name).glob("TEST-*.xml")]
+              print(module, name, {k: sum(int(s.get(k, 0)) for s in suites) for k in ("tests","failures","errors","skipped")})
           for report in sorted(Path("app/build/test-results").glob("*/TEST-*.xml")):
               if report.name.endswith(("LibraryOrganizationStoreTest.xml", "OfflineDesktopPdfTest.xml")):
                   print(report.parent.name, report.name)

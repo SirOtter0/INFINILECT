@@ -1,5 +1,7 @@
 # Dependencies and licenses
 
+For 0.1.1 use the [distribution review](releases/V0_1_1_DISTRIBUTION.md) and its [Android](../packaging/android-runtime.tsv) and [Desktop](../packaging/desktop-runtime.tsv) inventories. The sections below document earlier snapshots and decisions.
+
 ## PR #20 PDF declaration
 
 The only new direct application dependency is Desktop-only

@@ -13,6 +13,8 @@ Importa fitxers propis o cerca publicacions disponibles legalment als catàlegs 
 
 **v0.1.0 és la primera versió pública.** Android requereix l'API 26 (Android 8.0) o posterior. La distribució portable per a Windows x64 s'ha provat a mà a Windows 11. Ubuntu i Windows Server superen les proves i l'empaquetament automatitzats. Encara no hi ha descàrrega per a Linux i macOS està pendent de validació.
 
+**[La versió 0.1.1 està en preparació](docs/releases/V0_1_1_RELEASE_NOTES.md).** Actualitza els avisos de llicència i inclou la correcció del tancament de Desktop. L’APK sense signar i l’arxiu de prova de Linux són només per a revisió.
+
 ## Lectura i organització
 
 <picture>
@@ -61,7 +63,7 @@ INFINILECT desa la biblioteca al dispositiu i no allotja un catàleg de publicac
 
 ## Instal·lació o compilació
 
-Consulta [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) per veure els fitxers publicats. La [guia d'instal·lació](docs/INSTALLATION.md) explica la disponibilitat, la verificació i la compatibilitat de les actualitzacions. Per compilar, fes servir JDK 21, el wrapper de Gradle del repositori i, per a Android, la plataforma SDK 37 i Build Tools 37.0.0.
+Consulta [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) per veure els fitxers publicats. La [guia d'instal·lació](docs/INSTALLATION.md) explica la disponibilitat, la verificació i la compatibilitat de les actualitzacions. Per compilar, fes servir JDK 21, el wrapper de Gradle del repositori i, per a Android, la plataforma SDK 37.0 i Build Tools 36.0.0 i 37.0.0. Els paquets portables requereixen la versió de Temurin que indica la guia.
 
 ## Projecte
 

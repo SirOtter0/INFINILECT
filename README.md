@@ -13,6 +13,8 @@ Import files you own or search supported catalogs for legally available publicat
 
 **v0.1.0 is the first public release.** Android requires API 26 (Android 8.0) or later. The portable Windows x64 build has been tested by hand on Windows 11. Ubuntu and Windows Server pass the automated tests and packaging. There is no Linux download yet, and macOS remains unvalidated.
 
+**[v0.1.1 is in preparation](docs/releases/V0_1_1_RELEASE_NOTES.md).** It updates license notices and includes the Desktop shutdown fix. The unsigned Android build and the Linux test archive are for review only.
+
 ## Read and organize
 
 <picture>
@@ -61,7 +63,7 @@ INFINILECT stores your local library on your device and does not host a publicat
 
 ## Install or build
 
-Check [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) for published assets. The [installation guide](docs/INSTALLATION.md) covers what is available, verification and update compatibility. Developers can build from source with JDK 21, the checked-in Gradle wrapper, and Android SDK platform 37 with Build Tools 37.0.0 for Android targets.
+Check [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases) for published assets. The [installation guide](docs/INSTALLATION.md) covers what is available, verification and update compatibility. Developers can build from source with JDK 21, the checked-in Gradle wrapper, and Android SDK platform 37.0 with Build Tools 36.0.0 and 37.0.0 for Android targets. The portable builds require the specific Temurin JDK listed in the guide.
 
 ## Project
 
