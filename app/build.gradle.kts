@@ -167,11 +167,21 @@ tasks.register<JavaExec>("githubUpdateCheck") {
 // Opt-in live check: never a dependency of test/check/build.
 tasks.register<JavaExec>("gutenbergSearchCheck") {
     group = "verification"
-    description = "Inspect Gutenberg's experimental OPDS2 root and one search page (no details/acquisition)."
+    description = "Ask Gutenberg's official OPDS 2 service for its root and one search; optionally one work and its EPUB."
     dependsOn("desktopTestClasses")
     val compilation = kotlin.targets.getByName("desktop").compilations.getByName("test")
     classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
     mainClass.set("org.infinilect.app.gutenberg.GutenbergIntegrationCheck")
+}
+
+// Opt-in local Gutenberg EPUB compatibility probe; reads supplied files, never downloads.
+tasks.register<JavaExec>("gutenbergEpubCheck") {
+    group = "verification"
+    description = "Open locally supplied Project Gutenberg EPUB files with the real preparer, parser and reader."
+    dependsOn("desktopTestClasses")
+    val compilation = kotlin.targets.getByName("desktop").compilations.getByName("test")
+    classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+    mainClass.set("org.infinilect.app.gutenberg.GutenbergEpubCheck")
 }
 
 // Opt-in local WS Export compatibility probe; never downloads and is not part of check/build.

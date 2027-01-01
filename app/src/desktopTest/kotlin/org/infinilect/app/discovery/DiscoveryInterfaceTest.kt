@@ -30,7 +30,7 @@ class DiscoveryInterfaceTest {
             override suspend fun save(mode: ApplicationThemeMode)=true
             override suspend fun loadPreferences()=ApplicationPreferences(if(dark) ApplicationThemeMode.DARK else ApplicationThemeMode.LIGHT,LocalProfile("Alex","ES",null,true),DiscoveryPreferences(showCatalogOnlySources=true))
         },StandardTestDispatcher(test.testScheduler))
-        val owner=ApplicationSources(listOf(SourceOption("Internet Archive",source),SourceOption("Project Gutenberg (experimental)",gutenberg)),
+        val owner=ApplicationSources(listOf(SourceOption("Internet Archive",source),SourceOption("Project Gutenberg",gutenberg)),
             collections=ApplicationCollections(data.library,data.history,StandardTestDispatcher(test.testScheduler)),appearance=appearance,
             sessionDispatcher=StandardTestDispatcher(test.testScheduler)) {}
         val app=owner.applicationSession()
@@ -119,7 +119,7 @@ class DiscoveryInterfaceTest {
         for(width in listOf(390,1280)) Fixture(this,width,900).use { f ->
             f.search();assertTrue(f.visible("Original reading 0"));assertTrue(f.visible("Internet Archive · catalog only"))
             val grid=f.nodes().first { it.config.getOrNull(SemanticsActions.ScrollToIndex)!=null && it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)!=null }
-            assertTrue(grid.config[SemanticsActions.ScrollToIndex].action!!.invoke(11));f.pump();assertTrue(f.visible("Project Gutenberg (experimental) · catalog only"))
+            assertTrue(grid.config[SemanticsActions.ScrollToIndex].action!!.invoke(11));f.pump();assertTrue(f.visible("Project Gutenberg · catalog only"))
             assertTrue(grid.config[SemanticsActions.ScrollToIndex].action!!.invoke(1));f.pump()
             f.click("Sources & filters");assertTrue(f.visible("All languages"));assertTrue(f.visible("English"))
             f.click("Sources & filters");f.click("Details for Original reading 0")
@@ -253,11 +253,11 @@ class DiscoveryInterfaceTest {
         Fixture(this,390,900).use {f->
             f.gutenberg.respond={_,_->throw CatalogSourceException(CatalogErrorKind.TLS)}
             f.search()
-            val message=catalogFailureMessage("Project Gutenberg (experimental)",CatalogErrorKind.TLS)
+            val message=catalogFailureMessage("Project Gutenberg",CatalogErrorKind.TLS)
             assertTrue(f.visible(message))
             assertTrue(f.app.discovery.state.value.entries.all {it.publication.id.sourceId==f.source.id})
             f.gutenberg.respond={_,_->DiscoveryPage(listOf(f.gutenberg.entry("recovered")))}
-            f.click(DiscoveryStrings.retrySource("Project Gutenberg (experimental)"))
+            f.click(DiscoveryStrings.retrySource("Project Gutenberg"))
             assertTrue(f.app.discovery.state.value.catalogs.none {it.failed})
             assertTrue(f.app.discovery.state.value.entries.any {it.publication.id.sourceId==f.gutenberg.id})
         }

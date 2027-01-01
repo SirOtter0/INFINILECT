@@ -6,6 +6,7 @@ import org.infinilect.app.ApplicationSources
 import org.infinilect.app.SourceOption
 import org.infinilect.app.archive.InternetArchiveSource
 import org.infinilect.app.gutenberg.GutenbergSource
+import org.infinilect.app.gutenberg.validateGutenbergEpub
 import org.infinilect.app.acquisition.DirectResourceLoader
 import org.infinilect.app.cache.DiskResourceCache
 import org.infinilect.app.progress.ProgressPersistence
@@ -16,6 +17,7 @@ import java.nio.file.Path
 import org.infinilect.app.collections.ApplicationCollections
 import org.infinilect.app.reader.epub.*
 import org.infinilect.app.reader.page.*
+import org.infinilect.core.*
 
 internal fun createSources(
     cache: DiskResourceCache,
@@ -48,7 +50,10 @@ internal fun createSources(
         FileReadingProgressStore(progressDirectory, onFailure = progressDiagnostics), clock = ::progressTime,
     )
     val textPreparer = org.infinilect.app.reader.FileTextPreparer(textDirectory)
-    val epubPolicies=wikisources.associate { it.id to it::validateDocument }
+    val epubPolicies=buildMap<SourceId,suspend (EpubDocument,PublicationResource,Publication)->Unit> {
+        wikisources.forEach { put(it.id,it::validateDocument) }
+        put(gutenberg.id) { document,_,publication -> validateGutenbergEpub(document,publication) }
+    }
     val epubPreparer = org.infinilect.app.epub.FileEpubPreparer(epubDirectory,validateDocument={document,resource,publication->
         epubPolicies[document.publicationId.sourceId]?.invoke(document,resource,publication)
     })
@@ -59,13 +64,13 @@ internal fun createSources(
     val pageSettings = PageSettingsPersistence(FilePageReaderSettingsStore(pageSettingsDirectory), clock = ::pagePreferenceTime)
     val pagePreparer = org.infinilect.app.reader.page.CbzPagePreparer(cbzPreparationDirectory)
     val pdfPreparer = org.infinilect.app.reader.pdf.FilePdfPreparer(pdfDirectory)
-    val downloads=downloadDirectory?.let {org.infinilect.app.downloads.OfflineDownloads(org.infinilect.app.downloads.FileOfflineDownloads(it,listOf(archive)+wikisources,org.infinilect.app.downloads.downloadValidator(textPreparer,epubPreparer,pagePreparer,pdfPreparer)))}
+    val downloads=downloadDirectory?.let {org.infinilect.app.downloads.OfflineDownloads(org.infinilect.app.downloads.FileOfflineDownloads(it,listOf(archive,gutenberg)+wikisources,org.infinilect.app.downloads.downloadValidator(textPreparer,epubPreparer,pagePreparer,pdfPreparer)))}
     val local = org.infinilect.app.imports.FileLocalPublicationSource(importDirectory, textPreparer, epubPreparer, pagePreparer, pdf = pdfPreparer)
     return ApplicationSources(listOf(
         SourceOption("Internet Archive", archive, textReadingEnabled = true, pdfReadingEnabled = true),
-        SourceOption("Project Gutenberg (experimental)", gutenberg, textReadingEnabled = false),
+        SourceOption("Project Gutenberg", gutenberg, epubReadingEnabled = true),
         SourceOption("Imported files", local, textReadingEnabled = true, epubReadingEnabled = true, pageReadingEnabled = true, pdfReadingEnabled = true),
-    ) + wikisources.map { SourceOption(it.edition.displayName,it,epubReadingEnabled=true) } + (if (developmentEpubEnabled) listOf(SourceOption("EPUB development demo", org.infinilect.app.epub.DevelopmentEpubSource(), epubReadingEnabled = true, developmentOnly = true)) else emptyList()) + (if (developmentComicEnabled) listOf(SourceOption("Comic development demo", org.infinilect.app.page.DevelopmentComicSource(), pageReadingEnabled = true, developmentOnly = true), SourceOption("CBZ development demo", org.infinilect.app.page.DevelopmentCbzSource(), pageReadingEnabled = true, developmentOnly = true)) else emptyList()), createLoader = { if(it === local) DirectResourceLoader(it) else cache.loader(it.id, DirectResourceLoader(it)) }, progress = progress, collections = collections, textPreparer = textPreparer, epubPreparer = epubPreparer, epubSettings = epubSettings, pagePreparer = pagePreparer, pageSettings = pageSettings, localImports = local, covers = org.infinilect.app.covers.PublicationCovers(load = { id -> when (id.sourceId) { local.id -> local.cover(id); gutenberg.id -> gutenberg.coverThumbnail(id); else -> null } }, limit = org.infinilect.app.covers.coverEntries), descriptions = org.infinilect.app.ui.PublicationDescriptions(local::description), appearance = org.infinilect.app.ui.ApplicationAppearancePreferences(org.infinilect.app.ui.FileApplicationAppearanceStore(appearanceDirectory)), pdfPreparer = pdfPreparer, translation = translation, discoveryDiagnostics = discoveryDiagnostics, updates = updates, downloads = downloads, awaitSourcesClosed = { wikisources.forEach { it.awaitClosed() } }) {
+    ) + wikisources.map { SourceOption(it.edition.displayName,it,epubReadingEnabled=true) } + (if (developmentEpubEnabled) listOf(SourceOption("EPUB development demo", org.infinilect.app.epub.DevelopmentEpubSource(), epubReadingEnabled = true, developmentOnly = true)) else emptyList()) + (if (developmentComicEnabled) listOf(SourceOption("Comic development demo", org.infinilect.app.page.DevelopmentComicSource(), pageReadingEnabled = true, developmentOnly = true), SourceOption("CBZ development demo", org.infinilect.app.page.DevelopmentCbzSource(), pageReadingEnabled = true, developmentOnly = true)) else emptyList()), createLoader = { if(it === local) DirectResourceLoader(it) else cache.loader(it.id, DirectResourceLoader(it)) }, progress = progress, collections = collections, textPreparer = textPreparer, epubPreparer = epubPreparer, epubSettings = epubSettings, pagePreparer = pagePreparer, pageSettings = pageSettings, localImports = local, covers = org.infinilect.app.covers.PublicationCovers(load = { id -> when (id.sourceId) { local.id -> local.cover(id); gutenberg.id -> gutenberg.coverThumbnail(id); else -> null } }, limit = org.infinilect.app.covers.coverEntries), descriptions = org.infinilect.app.ui.PublicationDescriptions(local::description), appearance = org.infinilect.app.ui.ApplicationAppearancePreferences(org.infinilect.app.ui.FileApplicationAppearanceStore(appearanceDirectory)), pdfPreparer = pdfPreparer, translation = translation, discoveryDiagnostics = discoveryDiagnostics, updates = updates, downloads = downloads, awaitSourcesClosed = { gutenberg.awaitClosed(); wikisources.forEach { it.awaitClosed() } }) {
         try { cache.close() } finally { try { gutenberg.close() } finally { try {archive.close()} finally {wikisources.forEach {it.close()}} } }
     }
 }

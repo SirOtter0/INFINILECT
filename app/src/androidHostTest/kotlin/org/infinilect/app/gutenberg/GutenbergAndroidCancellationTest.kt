@@ -45,7 +45,7 @@ class GutenbergAndroidCancellationTest {
         val readGate = CountDownLatch(1)
         val disconnected = CompletableDeferred<Thread>()
         val disconnectGate = CountDownLatch(if (holdDisconnect) 1 else 0)
-        @Volatile var response = previewRoot
+        @Volatile var response = rootDocument()
         @Volatile var responseMediaType = "application/opds+json"
         @Volatile var hold = true
         var stream: InputStream? = null
@@ -87,10 +87,7 @@ class GutenbergAndroidCancellationTest {
         override fun close() { super.close(); delegate.close() }
         override suspend fun execute(data: HttpRequestData): HttpResponseData {
             TestUrls.next.get().apply {
-                response = if (data.url.encodedPath.endsWith("/search")) {
-                    val book = previewPublication().dropLast(1) + ",\"images\":[{\"href\":\"https://www.gutenberg.org/cache/epub/84/pg84.cover.medium.jpg\",\"type\":\"image/jpeg\"}]}"
-                    previewPage(data.url.parameters["query"].orEmpty(), publications = book)
-                } else previewRoot
+                response = if (data.url.encodedPath.endsWith("/search")) searchPage(data.url.parameters["query"].orEmpty()) else rootDocument()
                 responseMediaType = if (data.url.encodedPath.endsWith(".jpg")) "image/jpeg" else "application/opds+json"
             }
             val url = Url(data.url.toString().replaceFirst("https:", "infinilect-cancellation-fixture:"))
@@ -272,7 +269,7 @@ class GutenbergAndroidCancellationTest {
                         override fun contentLength() = -1L
                         override fun source(): BufferedSource = buffered
                     } else (if (chain.request().url.encodedPath.endsWith("/search"))
-                        previewPage(chain.request().url.queryParameter("query").orEmpty()) else previewRoot)
+                        searchPage(chain.request().url.queryParameter("query").orEmpty()) else rootDocument())
                         .toResponseBody("application/opds+json".toMediaType())
                     Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                         .code(200).message("Original fixture").header("Content-Type", "application/opds+json").body(responseBody).build()
