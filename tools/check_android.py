@@ -112,7 +112,7 @@ def check_entries(apk, expected):
                 print(f"{name} PT_LOAD alignments {elf_loads(archive.read(item))}")
         # A stale User-Agent is otherwise easy to miss in a multi-DEX release.
         agents = {match for n in checksums if n.endswith(".dex")
-                  for match in re.findall(rb"INFINILECT/([0-9]+\.[0-9]+\.[0-9]+) \(\+https://github.com/SirOtter0/INFINILECT/issues\)", archive.read(n))}
+                  for match in re.findall(rb"INFINILECT/([0-9A-Za-z.-]+) \(\+https://github.com/SirOtter0/INFINILECT/issues\)", archive.read(n))}
         if agents != {VERSION.encode()}:
             raise ValueError(f"Unexpected catalog User-Agent versions {agents}")
     return checksums

@@ -10,8 +10,10 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/SirOtter0/INFINILECT"
-VERSION = "0.1.1"
-CODE = 3
+VERSION = "0.2.0-SNAPSHOT"
+# Windows executables and jpackage take numbers only. File names keep the suffix.
+LAUNCHER_VERSION = VERSION.partition("-")[0]
+CODE = 10
 RESOURCES = "composeResources/org.infinilect.app.generated.resources/"
 FONTS = {
     RESOURCES + "font/ibarra_real_nova.ttf": "c627ab48daf6544099014b4c5c7faa4e3b993ef5ec77709c89dd37efd4107ddd",

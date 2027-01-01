@@ -49,7 +49,7 @@ object ProfileUpgradeProbe {
         val layout = PageReaderPreferences(PageReaderSettings(PageReadingMode.PAGED_RTL, PageLayout.DOUBLE, PageFit.WIDTH), 145)
         val updates = GitHubUpdates(sandbox.resolve("cache"), object : UpdateInstaller {
             override val installationSupported = false
-            override val installed = InstalledUpdateBuild(version, if (version == "0.1.0") 2L else 3L, android = false)
+            override val installed = InstalledUpdateBuild(version, if (version == "0.1.0") 2L else DESKTOP_BUILD.versionCode, android = false)
             override suspend fun inspect(file: Path): ApkIdentity = error("Unexpected APK inspection")
             override suspend fun handoff(file: Path): InstallHandoff = error("Unexpected installation")
             override suspend fun automaticAllowed() = false

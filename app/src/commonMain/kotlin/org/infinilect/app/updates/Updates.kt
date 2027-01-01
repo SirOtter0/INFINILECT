@@ -7,8 +7,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 
 internal const val OFFICIAL_RELEASES_PAGE = "https://github.com/SirOtter0/INFINILECT/releases"
-internal const val APPLICATION_VERSION = "0.1.1"
-internal val DESKTOP_BUILD = InstalledUpdateBuild(APPLICATION_VERSION, 3, android = false)
+internal const val APPLICATION_VERSION = "0.2.0-SNAPSHOT"
+internal val DESKTOP_BUILD = InstalledUpdateBuild(APPLICATION_VERSION, 10, android = false)
 internal enum class UpdateChannel { STABLE, BETA }
 
 /** Deliberately limited publishing policy; arbitrary prerelease suffixes are not betas. */

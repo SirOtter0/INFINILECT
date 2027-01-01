@@ -68,7 +68,7 @@ class AndroidSourcesTest {
             assertTrue(sources.options.all { it.supportsIntegratedReading })
             assertEquals(listOf(false,true,true,true,true,true),sources.options.map { it.epubReadingEnabled })
             for(all in listOf(false,true)) assertEquals(sources.options,sources.options.filter { it.visibleInCatalogs(all) })
-            assertEquals("INFINILECT/0.1.1 (+https://github.com/SirOtter0/INFINILECT/issues)",PROJECT_USER_AGENT)
+            assertEquals("INFINILECT/0.2.0-SNAPSHOT (+https://github.com/SirOtter0/INFINILECT/issues)",PROJECT_USER_AGENT)
         } finally { sources.close(); sources.close(); directory.toFile().deleteRecursively() }
     }
     @Test fun androidKeepsItsCoverBudget() = runBlocking<Unit> {

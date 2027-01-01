@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -259,6 +260,26 @@ class PrivateBuild(unittest.TestCase):
             package_desktop.windows_payload(files)
         self.assertEqual(set(files), retain | {"WINDOWS.txt"})
         self.assertEqual(len(retain), 19)
+
+
+class ProjectVersion(unittest.TestCase):
+    def test_every_copy_names_the_same_development_build(self):
+        def found(path, pattern):
+            return re.findall(pattern, (distribution.ROOT / path).read_text(encoding="utf-8"), re.M)
+        updates = "app/src/commonMain/kotlin/org/infinilect/app/updates/Updates.kt"
+        code = [str(distribution.CODE)]
+        for path, pattern, expected in (
+                ("build.gradle.kts", r'^    version = "(.*)"$', [distribution.VERSION]),
+                (updates, r'^internal const val APPLICATION_VERSION = "(.*)"$', [distribution.VERSION]),
+                (updates, r"InstalledUpdateBuild\(APPLICATION_VERSION, ([0-9]+), android = false\)$", code),
+                ("androidApp/build.gradle.kts", r"^ +versionCode = ([0-9]+)$", code),
+                ("tools/WINDOWS.txt", r"\AINFINILECT (\S+) \|", [distribution.VERSION])):
+            with self.subTest(path=path, pattern=pattern):
+                self.assertEqual(found(path, pattern), expected)
+
+    def test_launchers_take_only_the_numeric_part(self):
+        self.assertRegex(distribution.LAUNCHER_VERSION, r"\A[0-9]+\.[0-9]+\.[0-9]+\Z")
+        self.assertEqual(distribution.VERSION.removesuffix("-SNAPSHOT"), distribution.LAUNCHER_VERSION)
 
 
 class GeneratedReferences(unittest.TestCase):

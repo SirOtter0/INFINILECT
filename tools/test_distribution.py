@@ -13,7 +13,7 @@ import zipfile
 
 import check_android as android
 import package_desktop as desktop
-from distribution import ROOT, VERSION, commit, digest, notices, reviewed_artifacts
+from distribution import LAUNCHER_VERSION, ROOT, VERSION, commit, digest, notices, reviewed_artifacts
 
 REAL = "--artifacts" in sys.argv
 if REAL:
@@ -83,7 +83,7 @@ class ReviewTest(unittest.TestCase):
             # The blank separator in the JDK 21 Windows output is a literal LF.
             data = ("[Application]\r\napp.classpath=$APPDIR\\first.jar\r\napp.mainclass=org.infinilect.app.MainKt\r\n"
                     "app.classpath=$APPDIR\\other.jar\r\n\n[JavaOptions]\r\n"
-                    f"java-options=-Djpackage.app-version={VERSION}\r\n"
+                    f"java-options=-Djpackage.app-version={LAUNCHER_VERSION}\r\n"
                     "java-options=-Dcompose.application.resources.dir=$APPDIR\\resources\r\n"
                     "java-options=-Dcompose.application.configure.swing.globals=true\r\n"
                     "java-options=-Dskiko.library.path=$APPDIR\r\n").encode()
@@ -148,6 +148,12 @@ class ZipTest(unittest.TestCase):
         original = self.archive.read_bytes()
         expected = {"classes.dex": hashlib.sha256(agent.encode()).hexdigest()}
         self.assertEqual(android.check_entries(self.archive, expected), expected)
+        stale = agent.replace(VERSION, "0.1.1")
+        for agents in (stale, agent + stale):
+            with self.subTest(agents=agents), zipfile.ZipFile(self.archive, "w") as out:
+                out.writestr("classes.dex", agents)
+            with self.subTest(agents=agents), self.assertRaisesRegex(ValueError, "User-Agent"):
+                android.check_entries(self.archive, {"classes.dex": hashlib.sha256(agents.encode()).hexdigest()})
         for data in (b"prefix" + original, original + b"trailing data"):
             self.archive.write_bytes(data)
             with self.assertRaisesRegex(ValueError, "APK container"):

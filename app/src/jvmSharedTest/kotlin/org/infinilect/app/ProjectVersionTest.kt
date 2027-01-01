@@ -15,11 +15,13 @@ class ProjectVersionTest {
 
     @Test fun catalogsReceiveTheVersionBeingBuilt() = assertEquals("INFINILECT/$built",PROJECT_USER_AGENT.substringBefore(" "))
 
-    @Test fun maintenanceBuildIsNewerThanTheFirstRelease() {
+    @Test fun aDevelopmentBuildSitsBetweenTheMaintenanceReleasesAndItsOwn() {
         val installed = checkNotNull(ReleaseVersion.parse(DESKTOP_BUILD.versionName, installed = true))
-        assertTrue(installed > checkNotNull(ReleaseVersion.parse("v0.1.0")))
-        assertEquals(ReleaseVersion.parse("v0.1.1"), installed)
+        assertTrue(installed.snapshot); assertNull(ReleaseVersion.parse(DESKTOP_BUILD.versionName), "Never offered as an update")
+        for (older in listOf("v0.1.0", "v0.1.1", "v0.1.9")) assertTrue(installed > checkNotNull(ReleaseVersion.parse(older)), older)
+        for (newer in listOf("v0.2.0-beta.1", "v0.2.0")) assertTrue(installed < checkNotNull(ReleaseVersion.parse(newer)), newer)
         assertFalse(DESKTOP_BUILD.android)
-        assertEquals(3L, DESKTOP_BUILD.versionCode)
+        // v0.1.1 keeps code 3. Codes 4 to 9 stay free for another maintenance release.
+        assertEquals(10L, DESKTOP_BUILD.versionCode)
     }
 }

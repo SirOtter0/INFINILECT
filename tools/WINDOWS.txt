@@ -1,4 +1,4 @@
-INFINILECT 0.1.1 | Windows 10/11 x64 | Review build
+INFINILECT 0.2.0-SNAPSHOT | Windows 10/11 x64 | Development build
 
 Extract the entire ZIP into a new folder. Use a serviced x64 version of
 Windows. Java is included. Microsoft UCRT comes from Windows Update.

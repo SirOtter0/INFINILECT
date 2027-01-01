@@ -3,6 +3,7 @@
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -12,7 +13,7 @@ from unittest.mock import patch
 import zipfile
 
 import package_desktop as package_linux
-from distribution import ANDROID_LICENSES, FONTS, ROOT, STRINGS, notices, prepared_string
+from distribution import ANDROID_LICENSES, FONTS, LAUNCHER_VERSION, ROOT, STRINGS, VERSION, notices, prepared_string
 
 
 class LinuxPackageTest(unittest.TestCase):
@@ -69,7 +70,7 @@ class LinuxPackageTest(unittest.TestCase):
 
 
 class AppImageTest(unittest.TestCase):
-    base = "INFINILECT-0.1.1-linux-x86_64"
+    base = f"INFINILECT-{VERSION}-linux-x86_64"
     commit = "1234567890" * 4
     executables = ("INFINILECT", "bin/desktopApp", "lib/libapplauncher.so",
                    "lib/runtime/lib/jexec", "lib/runtime/lib/jspawnhelper")
@@ -156,7 +157,7 @@ exit 1
 
         jars = []
         for module, name in [("desktopApp", "desktopApp"), ("app", "app-desktop"), ("core", "core-jvm")]:
-            output = root / module / "build/libs" / f"{name}-0.1.1.jar"
+            output = root / module / "build/libs" / f"{name}-{VERSION}.jar"
             output.parent.mkdir(parents=True)
             with zipfile.ZipFile(output, "w") as jar:
                 jar.writestr("META-INF/MANIFEST.MF", b"manifest")
@@ -226,7 +227,7 @@ exit 1
                             "app.mainclass=org.infinilect.app.MainKt\n"
                             + "".join(f"app.classpath=$APPDIR/{p.name}\n" for p in jars[1:])
                             + "\n[JavaOptions]\n"
-                            "java-options=-Djpackage.app-version=0.1.1\n"
+                            f"java-options=-Djpackage.app-version={LAUNCHER_VERSION}\n"
                             "java-options=-Dcompose.application.resources.dir=$APPDIR/resources\n"
                             "java-options=-Dcompose.application.configure.swing.globals=true\n"
                             "java-options=-Dskiko.library.path=$APPDIR\n")
@@ -490,8 +491,8 @@ exit 1
     def test_unapproved_project_class_even_if_both_copies_agree(self):
         with zipfile.ZipFile(self.own, "a") as jar:
             jar.writestr("org/infinilect/Unexpected.class", b"synthetic fixture")
-        shutil.copyfile(self.own, self.root / "app/build/libs/app-desktop-0.1.1.jar")
-        with self.assertRaisesRegex(ValueError, r"desktop-project\.sha256  app-desktop-0\.1\.1\.jar"):
+        shutil.copyfile(self.own, self.root / f"app/build/libs/app-desktop-{VERSION}.jar")
+        with self.assertRaisesRegex(ValueError, re.escape(f"desktop-project.sha256  app-desktop-{VERSION}.jar")):
             package_linux.inventory()
 
     def test_native_checksum(self):
@@ -549,9 +550,9 @@ exit 1
 
     def test_invalid_version(self):
         cfg = self.cfg.read_text()
-        for version in ("0.1.0", "0.2.0-rc1", "unknown", ""):
+        for version in ("0.1.1", VERSION, LAUNCHER_VERSION + "-rc1", "unknown", ""):
             with self.subTest(version=version):
-                self.cfg.write_text(cfg.replace("app-version=0.1.1", "app-version=" + version))
+                self.cfg.write_text(cfg.replace(f"app-version={LAUNCHER_VERSION}", "app-version=" + version))
                 with self.assertRaisesRegex(ValueError, "version"):
                     package_linux.inventory()
 

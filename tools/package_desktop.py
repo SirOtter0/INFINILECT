@@ -18,7 +18,7 @@ import zipfile
 import project_references as references
 import temurin
 
-from distribution import (FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
+from distribution import (FONTS, LAUNCHER_VERSION, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
                           digest, digest_stream, notices, prepared_string, reviewed_artifacts, table, write_inventory)
 
 WINDOWS = platform.system() == "Windows"
@@ -77,21 +77,21 @@ def source_info():
             "SHA-256 427e3eaec042f61c93258b5a42c86f3ddbad45a2ba95132dd4a3e3c07414bc8c\n")
 
 
-def check_windows_launcher(jdk, temp, reference, version, desktop):
+def check_windows_launcher(jdk, temp, reference, desktop):
     # jpackage writes custom PE resources (including the icon and version).
     # Replay it independently with a minimal input, not mutable Gradle arguments.
     jars = temp / "input"
     jars.mkdir()
     shutil.copyfile(desktop, jars / desktop.name)
     subprocess.run([jdk / "bin/jpackage.exe", "--type", "app-image", "--dest", temp / "check",
-                    "--name", "desktopApp", "--app-version", version, "--runtime-image", reference,
+                    "--name", "desktopApp", "--app-version", LAUNCHER_VERSION, "--runtime-image", reference,
                     "--input", jars, "--main-jar", desktop.name, "--main-class", "org.infinilect.app.MainKt",
                     "--icon", ROOT / "desktopApp/icons/book.ico"], check=True)
     if digest(IMAGE / "desktopApp.exe") != digest(temp / "check/desktopApp/desktopApp.exe"):
         raise ValueError("Unexpected jpackage launcher desktopApp.exe")
 
 
-def check_jdk(version, desktop):
+def check_jdk(desktop):
     temurin.verify_environment()
     jdk = java_home()
     if not WINDOWS:
@@ -128,7 +128,7 @@ def check_jdk(version, desktop):
         if hashlib.sha256(manifest.encode()).hexdigest() != LEGAL_HASH[SYSTEM]:
             raise ValueError("Review modified runtime license inventory")
         if WINDOWS:
-            check_windows_launcher(jdk, Path(temp), reference, version, desktop)
+            check_windows_launcher(jdk, Path(temp), reference, desktop)
         return {f"{RUNTIME}/{path.as_posix()}" for path in expected}
 
 
@@ -263,8 +263,8 @@ def launcher_config():
     raw = (APP / "desktopApp.cfg").read_bytes().decode("utf-8")
     cfg = raw.replace("\r\n", "\n") if WINDOWS else raw
     versions = re.findall(r"^java-options=-Djpackage\.app-version=(.*)$", cfg, re.M)
-    if versions != [VERSION]:
-        raise ValueError(f"Expected version {VERSION} in desktopApp.cfg")
+    if versions != [LAUNCHER_VERSION]:
+        raise ValueError(f"Expected version {LAUNCHER_VERSION} in desktopApp.cfg")
     prefix = f"app.classpath=$APPDIR{SEPARATOR}"
     jars = re.findall("^" + re.escape(prefix) + r"([\w.-]+\.jar)$", cfg, re.M)
     if not jars or len(jars) != len(re.findall(r"^app\.classpath=", cfg, re.M)):
@@ -272,7 +272,7 @@ def launcher_config():
     lines = ["[Application]", prefix + jars[0], "app.mainclass=org.infinilect.app.MainKt",
              # JDK 21 writes a literal LF before this section, also on Windows.
              *(prefix + jar for jar in jars[1:]), "\n[JavaOptions]",
-             f"java-options=-Djpackage.app-version={VERSION}",
+             f"java-options=-Djpackage.app-version={LAUNCHER_VERSION}",
              f"java-options=-Dcompose.application.resources.dir=$APPDIR{SEPARATOR}resources",
              "java-options=-Dcompose.application.configure.swing.globals=true",
              "java-options=-Dskiko.library.path=$APPDIR", ""]
@@ -284,7 +284,7 @@ def launcher_config():
 def package_state():
     return ('<?xml version="1.0" ?>\n'
             f'<jpackage-state version="{JDK_BUILD.split("+")[0]}" platform="{SYSTEM}">\n'
-            f'  <app-version>{VERSION}</app-version>\n'
+            f'  <app-version>{LAUNCHER_VERSION}</app-version>\n'
             '  <main-launcher>desktopApp</main-launcher>\n'
             '  <main-class>org.infinilect.app.MainKt</main-class>\n'
             '  <signed>false</signed>\n'
@@ -318,7 +318,7 @@ def inventory():
     compare_names("Image", {n for n in actual if not n.startswith(RUNTIME + "/")}, files)
     desktop, components = check_jars(jars, version, stub)
     entries = notices(ROOT, SYSTEM)
-    files.update(check_jdk(version, desktop))
+    files.update(check_jdk(desktop))
     compare_names("Image", actual, files)
     entries.update({name: IMAGE / name for name in files})
     if not WINDOWS:
@@ -469,7 +469,7 @@ def archive_report(archive):
     source = None
     with tarfile.open(archive, "r:gz") as tar:
         for member in tar:
-            if re.fullmatch(r"INFINILECT-[0-9]+\.[0-9]+\.[0-9]+-linux-x86_64/SOURCE", member.name):
+            if re.fullmatch(r"INFINILECT-[0-9]+\.[0-9]+\.[0-9]+(?:-SNAPSHOT|-beta\.[0-9]+)?-linux-x86_64/SOURCE", member.name):
                 if source is not None or not member.isfile():
                     raise ValueError("Expected one regular SOURCE member")
                 source = tar.extractfile(member).read().decode("utf-8")
