@@ -234,6 +234,12 @@ class FileEpubPreparerTest {
         }
         assertEquals(EpubFailure.TRANSFER, rejected(byteArrayOf()).failure)
     }
+    @Test fun aLimitReachedByTheSourceIsNotReportedAsABrokenTransfer() = runBlocking<Unit> {
+        val owner = FileEpubPreparer(Files.createTempDirectory("epub-source-limit"))
+        val content = EpubBytes(EpubFixture().zip(), null, beforeRead = { throw EpubException(EpubFailure.LIMIT) })
+        try { assertEquals(EpubFailure.LIMIT, assertFailsWith<EpubException> { owner.prepare(epubPublication, epubResource, epubLoader(content)) }.failure) }
+        finally { owner.close(); owner.awaitClosed() }
+    }
     @Test fun archiveLimitAcceptsExactBoundaryAndRejectsOneExtraByte() = runBlocking<Unit> {
         val bytes = EpubFixture().zip()
         val base = Files.createTempDirectory("epub-exact")

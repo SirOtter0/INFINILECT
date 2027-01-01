@@ -92,7 +92,7 @@ internal fun DownloadAction(publication: Publication,manager: OfflineDownloads) 
         values.forEachIndexed {i,offer ->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 RadioButton(i==chosen,{chosen=i},Modifier.semantics {contentDescription=offer.resource.format.downloadName()})
-                Text(offer.resource.format.downloadName()+ (offer.size?.let {" · "+s.format(UiText.DL_SIZE,s.number(it/1_048_576.0,1))} ?: ""),Modifier.weight(1f))
+                Text(offer.resource.format.downloadName()+ ((offer.size ?: offer.estimatedSize)?.let {" · "+s.format(UiText.DL_SIZE,(if(offer.size==null) "≈ " else "")+s.number(it/1_048_576.0,1))} ?: ""),Modifier.weight(1f))
             }
         }
         values[chosen].publication.rights?.let {Text(it,style=MaterialTheme.typography.caption)}

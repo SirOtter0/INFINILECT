@@ -2,14 +2,10 @@
 // Copyright © 2026 SirOtter0 and INFINILECT contributors.
 package org.infinilect.app.epub
 
-import java.io.StringReader
-import javax.xml.parsers.SAXParserFactory
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.CancellationException
-import org.infinilect.app.reader.EpubException
-import org.xml.sax.*
-import org.xml.sax.ext.DefaultHandler2
+import org.xml.sax.Attributes
+
 internal data class XmlName(val namespace: String, val local: String)
 
 internal sealed interface EpubXmlContent {
@@ -27,32 +23,16 @@ internal class EpubXmlNode(val name: XmlName, val attributes: Map<XmlName, Strin
     }
 }
 
-/** Namespace-aware bounded XML1.0/UTF8 subset. No DTD loading/entities/PI/XInclude or URL base.
-* Android API26 supports SAX's lexical handler and external-entity flags (AOSP ExpatReader).
-* Required hardening setup fails closed if a provider cannot support it.
-*/
+/** Namespace-aware bounded XML1.0/UTF8 subset. No DTD loading/entities/PI/XInclude or URL base. */
 internal fun parseEpubXml(bytes: ByteArray, limits: EpubLimits, job: Job?): EpubXmlNode {
     if (bytes.size>limits.xmlBytes) limit()
-    val decoded = try {
-        bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
-    }
-    catch (_: Exception) {
-        invalid()
-    }
-    if (decoded.startsWith("<?xml")) {
-        val end = decoded.indexOf("?>")
-        requireEpub(end in 5..256)
-        val declaration = decoded.substring(0, end)
-        val encoding = Regex("encoding\\s*=\\s*['\"]([^'\"]+)['\"]").find(declaration)?.groupValues?.get(1)
-        requireEpub(encoding==null || encoding.equals("UTF-8", true))
-        requireEpub(!Regex("version\\s*=\\s*['\"](?!1\\.0['\"]).*").containsMatchIn(declaration))
-    }
+    val decoded = closedXmlText(bytes)
     val (text, declaredRoot) = legacyEpubXml(decoded)
     val stack = ArrayList<EpubXmlNode>()
     var root:EpubXmlNode?=null
     var nodes = 0
     var textUnits = 0
-    val handler = object: DefaultHandler2() {
+    val handler = object: ClosedXmlHandler() {
         override fun startElement(uri: String, local: String, qName: String, attributes: Attributes) {
             job?.ensureActive()
             if (++nodes>20_000 || stack.size>=32 || attributes.length>32) limit()
@@ -97,53 +77,8 @@ internal fun parseEpubXml(bytes: ByteArray, limits: EpubLimits, job: Job?): Epub
                 part.value.append(ch, start, length)
             }
         }
-        override fun processingInstruction(target: String, data: String) {
-            invalid()
-        }
-        override fun startDTD(name: String, publicId: String?, systemId: String?) {
-            invalid()
-        }
-        override fun resolveEntity(publicId: String?, systemId: String?): InputSource {
-            invalid()
-        }
-        override fun resolveEntity(name: String?, publicId: String?, baseURI: String?, systemId: String?): InputSource {
-            invalid()
-        }
-        override fun error(e: SAXParseException) {
-            invalid()
-        }
-        override fun fatalError(e: SAXParseException) {
-            invalid()
-        }
     }
-    val reader = SAXParserFactory.newInstance().apply {
-        isNamespaceAware = true
-        isValidating = false
-    }
-    .newSAXParser().xmlReader
-    reader.setFeature("http://xml.org/sax/features/external-general-entities", false)
-    reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-    reader.setProperty("http://xml.org/sax/properties/lexical-handler", handler)
-    reader.contentHandler = handler
-    reader.entityResolver = handler
-    reader.errorHandler = handler
-    // Parse the strict-decoded string: no encoding sniffing or second byte decoding can bypass guards.
-    try {
-        reader.parse(InputSource(StringReader(text)))
-    }
-    catch (error: SAXException) {
-        // SAX providers may wrap a handler exception. Preserve cancellation and
-        // our bounded-input category without exposing provider exception text.
-        var cause: Throwable?  = error
-        repeat(8) {
-            when (val current = cause) {
-                is CancellationException -> throw current
-                is EpubException -> throw current
-                else -> cause = current?.cause
-            }
-        }
-        invalid()
-    }
+    parseClosedXml(text, handler)
     requireEpub(stack.isEmpty())
     val document = root ?: invalid()
     requireEpub(declaredRoot == null || document.name == declaredRoot)

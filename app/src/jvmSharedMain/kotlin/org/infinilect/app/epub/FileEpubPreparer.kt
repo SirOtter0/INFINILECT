@@ -155,6 +155,9 @@ internal class FileEpubPreparer(private val directory: Path?, private val limits
                 catch (error: CancellationException) {
                     throw error
                 }
+                catch (error: EpubException) {
+                    throw error
+                }
                 catch (error: Exception) {
                     throw EpubException(EpubFailure.TRANSFER, error)
                 }

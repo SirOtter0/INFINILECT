@@ -171,6 +171,7 @@ internal class FileOfflineDownloads(private val directory: Path?,providers: List
         val type=when(r.format) {PublicationFormat.TEXT->"text/plain";PublicationFormat.PDF->"application/pdf";PublicationFormat.EPUB->"application/epub+zip";PublicationFormat.CBZ->"application/vnd.comicbook+zip";else->return false}
         return r.publicationId==offer.publication.id && r in offer.publication.resources && r.mediaType==type && offer.size?.let {it !in 1..limit(r.format)}!=true
     }
+    private fun requireSpace(bytes: Long) {if(freeSpace(base())<3*bytes+8*1024*1024) fail(DownloadFailure.SPACE)}
     private fun limit(format: PublicationFormat)=when(format) {PublicationFormat.TEXT->16L*1024*1024;PublicationFormat.PDF->PdfLimits.SOURCE_BYTES;else->DOWNLOAD_FILE_LIMIT}
     override suspend fun pending(offer: DownloadOffer): DownloadEntry=locked {
         initialize()
@@ -193,8 +194,9 @@ internal class FileOfflineDownloads(private val directory: Path?,providers: List
                 initialize();if(active.isNotEmpty() || rows[entry.id]?.status!=DownloadStatus.PENDING) fail(DownloadFailure.BUSY)
                 val remaining=quota-used()
                 val maximum=minOf(limit(entry.format),remaining)
-                if(maximum<=0 || offer.size?.let {it>maximum}==true) fail(DownloadFailure.LIMIT)
-                if(freeSpace(base())<3*(offer.size ?: maximum)+8*1024*1024) fail(DownloadFailure.SPACE)
+                val expected=offer.size ?: offer.estimatedSize
+                if(maximum<=0 || expected?.let {it>maximum}==true) fail(DownloadFailure.LIMIT)
+                requireSpace(expected ?: maximum)
                 active+=entry.id
                 started(save(entry.copy(publication=offer.publication.copy(resources=listOf(offer.resource)),resource=offer.resource,size=offer.size,status=DownloadStatus.DOWNLOADING)))
                 maximum
@@ -204,7 +206,11 @@ internal class FileOfflineDownloads(private val directory: Path?,providers: List
             val opened=try {providers.getValue(entry.id.sourceId).openDownload(offer)} catch(e: CancellationException) {throw e} catch(e: Exception) {throw downloadError(e,DownloadFailure.CONNECTION)}
             content=opened;contents+=opened
             val declared=opened.sizeBytes
-            if(declared?.let {it !in 1..cap || offer.size!=null && it!=offer.size}==true) fail(DownloadFailure.INCOMPLETE)
+            if(declared!=null) {
+                if(declared<1 || offer.size!=null && declared!=offer.size) fail(DownloadFailure.INCOMPLETE)
+                if(declared>cap) fail(DownloadFailure.LIMIT)
+                if(offer.size==null) requireSpace(declared) // Until now the size was only an estimate.
+            }
             Files.deleteIfExists(part)
             stage=DownloadStage.TRANSFER;diagnostics.event(TechnicalEvent.DOWNLOAD_TRANSFERRING,stage.code)
             FileChannel.open(part,CREATE_NEW,WRITE,NOFOLLOW_LINKS).use {out ->

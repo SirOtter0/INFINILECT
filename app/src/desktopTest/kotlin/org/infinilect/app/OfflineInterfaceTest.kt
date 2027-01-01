@@ -26,14 +26,14 @@ class OfflineInterfaceTest {
         val r=PublicationResource(id,"original",PublicationFormat.TEXT,"text/plain")
         val p=Publication(id,"Original Unicode 🦦 title with a very long unchanged publication name",PublicationType.BOOK,resources=listOf(r))
         var row: DownloadEntry?=null;var revision=0L;var opens=0;var removed=0
-        var transferFailure: DownloadFailure?=null;var offerFailure: DownloadFailure?=null
+        var transferFailure: DownloadFailure?=null;var offerFailure: DownloadFailure?=null;var offered: DownloadOffer?=null
         val gate=CompletableDeferred<Unit>()
         override fun capability(id: PublicationId)=DownloadCapability.AUTHORIZED_SOURCE
         override suspend fun load()=snapshot()
         override suspend fun snapshot()=DownloadSnapshot(listOfNotNull(row),revision=revision)
         override suspend fun offers(id: PublicationId): List<DownloadOffer> {
             offerFailure?.let {throw DownloadException(it)}
-            return listOf(DownloadOffer(p,r,1000))
+            return listOf(offered ?: DownloadOffer(p,r,1000))
         }
         override suspend fun pending(offer: DownloadOffer)=DownloadEntry(p,r.format,DownloadStatus.PENDING,r,1000,revision=++revision).also {row=it}
         override suspend fun download(entry: DownloadEntry,started: suspend (DownloadEntry)->Unit,progress: suspend (DownloadProgress)->Unit): DownloadEntry {
@@ -91,6 +91,18 @@ class OfflineInterfaceTest {
                 assertTrue(close.boundsInRoot.top>=0 && close.boundsInRoot.bottom<=440)
                 assertTrue(nodes(scene).any {it.config.contains(SemanticsActions.ScrollBy)})
                 click(scene,s[UiText.CLOSE]);assertTrue(manager.catalogue.value.entries.isEmpty())
+            } finally {scene.close();manager.close();runCurrent();manager.awaitClosed()}
+        }
+    }
+    @Test fun aSizeThatIsOnlyPublishedIsShownAsAnEstimate()=runTest {
+        for((size,estimate) in listOf(2_097_152L to 9L,null to 2_097_152L,null to null)) {
+            val b=Backend();b.offered=DownloadOffer(b.p,b.r,size,estimate)
+            val s=LocalizedStrings();val manager=OfflineDownloads(b,StandardTestDispatcher(testScheduler));val scene=ImageComposeScene(320,540,Density(1f,1.8f),coroutineContext=StandardTestDispatcher(testScheduler))
+            try {
+                scene.setContent {CompositionLocalProvider(LocalAppStrings provides s) {ApplicationTheme(ApplicationThemeMode.LIGHT) {DownloadAction(b.p,manager)}}}
+                draw(scene);click(scene,s[UiText.DL_DOWNLOAD])
+                val expected=when {size!=null -> "TXT · Size: 2 MiB";estimate!=null -> "TXT · Size: ≈ 2 MiB";else -> "TXT"}
+                assertTrue(nodes(scene).any {has(it,expected)},"$expected in ${nodes(scene).flatMap {it.config.getOrNull(SemanticsProperties.Text).orEmpty()}}")
             } finally {scene.close();manager.close();runCurrent();manager.awaitClosed()}
         }
     }

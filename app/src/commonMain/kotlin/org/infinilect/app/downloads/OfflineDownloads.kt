@@ -37,7 +37,8 @@ internal fun TechnicalDiagnostics?.downloadFailure(error: DownloadException, sta
     if(error.technicalCause!=DownloadCause.UNKNOWN) event(TechnicalEvent.DOWNLOAD_CAUSE,stage.code,error.technicalCause.code)
 }
 internal enum class DownloadCapability { AUTHORIZED_SOURCE, IMPORTED, UNSUPPORTED }
-internal data class DownloadOffer(val publication: Publication,val resource: PublicationResource,val size: Long?)
+/** [size] is exact and checked against the transfer. [estimatedSize] is only a published approximation, for display and free space. */
+internal data class DownloadOffer(val publication: Publication,val resource: PublicationResource,val size: Long?,val estimatedSize: Long?=null)
 /** Explicit opt-in per adapter; discovery metadata alone is never an acquisition grant. */
 internal interface OfflineDownloadProvider {
     val downloadSourceId: SourceId
