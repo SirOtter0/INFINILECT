@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Defensive checks using synthetic file trees, archive entries and reports."""
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -12,9 +13,69 @@ import check_android
 import check_signed
 import distribution
 import package_desktop
+import project_references as references
 import release_build
 import temurin
 import test_desktop_close
+
+
+class SigningPolicy(unittest.TestCase):
+    # Captured independently with Build Tools 37 on the published code-2 APK.
+    full = """Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V3.0 Signer: certificate DN: CN=INFINILECT
+V3.0 Signer: certificate SHA-256 digest: 302ffb1d4d248f0701cdfe866527506452db90c3df1369034810c36045a95655
+V3.0 Signer: certificate SHA-1 digest: 837d7f3785673f59240b8cade0f4aa4de3d74844
+V3.0 Signer: certificate MD5 digest: b804d430a506e318c45dd8a90494b09e
+V3.0 Signer: key algorithm: RSA
+V3.0 Signer: key size (bits): 4096
+V3.0 Signer: public key SHA-256 digest: 53970bcf3f06f3314efa877ce847104212b8dd312866a19938091f086177ec7a
+V3.0 Signer: public key SHA-1 digest: a8bc4f2117a7a38206d4a275b49b82b0e8fa8df8
+V3.0 Signer: public key MD5 digest: 0451293e597dc6b39bfcd065ba110e97
+"""
+    legacy = full.replace("v3): true", "v3): false").replace("V3.0 Signer:", "V2 Signer:")
+
+    def test_both_platform_views(self):
+        for prefix in ("V3.0 Signer:", "Signer #1"):
+            check_signed.verify_report(self.full.replace("V3.0 Signer:", prefix).replace("\n", "\r\n"))
+        with patch("subprocess.check_output", side_effect=[self.full, self.legacy + check_signed.V2_WARNING]) as run:
+            check_signed.verify_signers("java", "jar", "app.apk")
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args.args[0][-5:], ["--min-sdk-version", "26", "--max-sdk-version", "27", "app.apk"])
+
+    def test_wrong_or_missing_v2_identity(self):
+        for bad in (self.full, "", self.legacy.replace(check_signed.CERTIFICATE, "0" * 64),
+                    self.legacy + "WARNING: unexpected"):
+            with patch("subprocess.check_output", side_effect=[self.full, bad]), self.assertRaises(ValueError):
+                check_signed.verify_signers("java", "jar", "app.apk")
+        with patch("subprocess.check_output", side_effect=[self.full, subprocess.CalledProcessError(1, "verify")]), \
+                self.assertRaises(subprocess.CalledProcessError):
+            check_signed.verify_signers("java", "jar", "app.apk")
+
+    def test_reject_ambiguous_reports(self):
+        for v2, report in ((False, self.full), (True, self.legacy)):
+            lines = report.splitlines(keepends=True)
+            for line in lines:
+                for replacement in ("", line + line):
+                    with self.subTest(line=line, v2=v2), self.assertRaises(ValueError):
+                        check_signed.verify_report(report.replace(line, replacement), v2_only=v2)
+            for extra in ("Signer #2", "V3.1 Signer:", "V3.2 Signer:", "V4 Signer:", "Unknown", "Source Stamp"):
+                with self.assertRaises(ValueError):
+                    check_signed.verify_report(report + extra + " certificate SHA-256 digest: " + "0" * 64, v2_only=v2)
+        for old, new in (("v3): true", "v3): false"), ("v2): true", "v2): false"),
+                         ("v3.1): false", "v3.1): true"), ("v3.2): false", "v3.2): true"),
+                         ("signers: 1", "signers: 2"), ("V3.0 Signer:", "Signer #2"),
+                         ("V3.0 Signer:", "V2 Signer:"), ("certificate SHA-256", "public key SHA-256"),
+                         (check_signed.CERTIFICATE, "0" * 64), (check_signed.CERTIFICATE, "bad")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                check_signed.verify_report(self.full.replace(old, new))
 
 
 class PrivateBuild(unittest.TestCase):
@@ -39,6 +100,56 @@ class PrivateBuild(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, text=True)
+
+    def test_reference_diagnostics_and_separate_proposals(self):
+        pins = self.root / "packaging"
+        pins.mkdir()
+        old = "1" * 64
+        new = "2" * 64
+        baseline = {references.ANDROID: {"classes.dex": old, "removed": old},
+                    references.DESKTOP: {"app.jar": old}}
+        actual = {references.ANDROID: {"classes.dex": new, "added": new},
+                  references.DESKTOP: {"app.jar": new}}
+        for name, hashes in baseline.items():
+            distribution.write_inventory(pins / name, hashes)
+        references.verify(self.root, baseline)
+        with self.assertRaises(ValueError) as error:
+            references.verify(self.root, actual)
+        for text in ("packaging/android-generated.sha256  classes.dex", "packaging/desktop-project.sha256  app.jar",
+                     "expected SHA-256: " + old, "observed SHA-256: " + new, "removed", "added",
+                     "<missing>", "<absent>", "--propose-references", "BUILD.md"):
+            self.assertIn(text, str(error.exception))
+        out = self.work / "proposals"
+        self.assertFalse(out.exists())
+        with patch("builtins.print"):
+            references.propose(self.root, self.revision, actual)
+        self.assertEqual((out / "REVISION").read_text().strip(), self.revision)
+        for name in actual:
+            self.assertEqual(distribution.reviewed_hashes(out / name), actual[name])
+            self.assertEqual(distribution.reviewed_hashes(pins / name), baseline[name])
+        with self.assertRaises(FileExistsError):
+            references.propose(self.root, self.revision, baseline)
+        with self.assertRaises(ValueError):
+            references.verify(self.root, actual)
+
+    def test_proposal_build_stops_after_strict_compilation(self):
+        wrapper = self.root / "gradle/wrapper/gradle-wrapper.jar"
+        wrapper.parent.mkdir(parents=True)
+        wrapper.write_bytes(b"fixture")
+        args = argparse.Namespace(work=self.work / "fresh", revision=self.revision, foxlet=None,
+                                  propose_references=True)
+        with patch.object(release_build, "checkout", return_value=self.root), \
+                patch.object(release_build, "WRAPPER", distribution.digest(wrapper)), patch("subprocess.run") as run:
+            release_build.build(args)
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(commands[-1][-2:], ["tools/project_references.py", "--propose"])
+        gradle = commands[-2]
+        self.assertEqual(gradle[gradle.index("--dependency-verification") + 1], "strict")
+        self.assertEqual(gradle[-len(release_build.TASKS):], release_build.TASKS)
+        self.assertIn("-Pinfinilect.unsignedDebug=true", gradle)
+        for command in commands:
+            self.assertNotIn("tools/package_desktop.py", command)
+            self.assertNotIn("--stage", command)
 
     def test_isolated_commit_excludes_non_sources(self):
         for name in ("app/src/main/build/Sample.kt", "core/src/build/Sample.java",
@@ -119,16 +230,6 @@ class PrivateBuild(unittest.TestCase):
                 archive.write_bytes(sample)
                 with zipfile.ZipFile(archive) as source, self.assertRaisesRegex(ValueError, "local header"):
                     check_android.check_container(archive, source)
-
-    def test_future_apk_signer_policy(self):
-        report = ("Verified using v2 scheme (APK Signature Scheme v2): true\n"
-                  "Verified using v3 scheme (APK Signature Scheme v3): true\nNumber of signers: 1\n"
-                  f"V3.0 Signer: certificate SHA-256 digest: {check_signed.CERTIFICATE}\n")
-        check_signed.verify_report(report)
-        for old, new in (("v3 scheme", "v4 scheme"), ("v2 scheme", "v1 scheme"),
-                         ("signers: 1", "signers: 2"), (check_signed.CERTIFICATE, "0" * 64)):
-            with self.assertRaises(ValueError):
-                check_signed.verify_report(report.replace(old, new))
 
     def test_windows_launch_uses_only_system_path(self):
         system = self.work / "Windows"

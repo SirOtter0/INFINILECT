@@ -109,6 +109,11 @@ def build(args):
     if args.foxlet:
         gradle.append(f"-Pinfinilect.foxletSdk={args.foxlet.absolute()}")
     subprocess.run([*gradle, *TASKS], cwd=root, env=env, check=True)
+    review = [*python, "tools/project_references.py"]
+    if args.propose_references:
+        subprocess.run([*review, "--propose"], cwd=root, env=env, check=True)
+        return
+    subprocess.run(review, cwd=root, env=env, check=True)
     for script, extra in (("tools/check_android.py", ["--stage"]), ("tools/package_desktop.py", [])):
         subprocess.run([*python, script, *extra], cwd=root, env=env, check=True)
     print(f"Checked outputs under {root}", flush=True)
@@ -119,4 +124,6 @@ if __name__ == "__main__":
     parser.add_argument("revision")
     parser.add_argument("work", type=Path)
     parser.add_argument("--foxlet", type=Path)
+    parser.add_argument("--propose-references", action="store_true",
+                        help="stop before packaging and write unapproved first-party hashes to WORK/proposals")
     build(parser.parse_args())

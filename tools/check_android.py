@@ -11,8 +11,9 @@ import struct
 import subprocess
 import zipfile
 
-from distribution import (CODE, FONTS, REPO, ROOT, STRINGS, VERSION, commit, compare_names,
-                          digest, digest_stream, notices, prepared_string, reviewed_artifacts, reviewed_hashes, write_inventory)
+import project_references as references
+from distribution import (CODE, FONTS, REPO, ROOT, VERSION, commit, compare_names,
+                          digest, digest_stream, notices, reviewed_artifacts, reviewed_hashes, write_inventory)
 
 BUILD = ROOT / "androidApp/build"
 DEFAULT_APK = BUILD / "outputs/apk/release/androidApp-release-unsigned.apk"
@@ -49,27 +50,10 @@ def expected_payload(revision):
     for path in list(notices(ROOT, "android").values()) + [ROOT / "packaging/android-runtime.tsv"]:
         expected["assets/licenses/" + path.name] = digest(path)
     expected["assets/licenses/SOURCE"] = hashlib.sha256(f"{REPO}/tree/{revision}\n".encode()).hexdigest()
-    for name in STRINGS:
-        expected["assets/" + name] = digest(prepared_string(ROOT, name))
-    # Also compare the generated payload with the outputs of
-    # the preceding AGP tasks, before packaging. Revisit paths on AGP upgrades.
+    generated = references.android(ROOT)
+    references.verify(ROOT, {references.ANDROID: generated})
+    expected.update(generated)
     intermediates = BUILD / "intermediates"
-    dex = intermediates / "dex/release/mergeDexRelease"
-    for name in ("classes.dex", "classes2.dex", "classes3.dex"):
-        expected[name] = digest(dex / name)
-    for folder, name in (("binary_art_profile", "baseline.prof"), ("binary_art_profile_metadata", "baseline.profm")):
-        expected["assets/dexopt/" + name] = digest(intermediates / folder / "release/compileReleaseArtProfile" / name)
-    resources = intermediates / "optimized_processed_res/release/optimizeReleaseResources/resources-release-optimize.ap_"
-    with zipfile.ZipFile(resources) as archive:
-        for name in ("AndroidManifest.xml", "resources.arsc"):
-            expected[name] = hashlib.sha256(archive.read(name)).hexdigest()
-    reviewed = reviewed_hashes(ROOT / "packaging/android-generated.sha256")
-    generated = {"classes.dex", "classes2.dex", "classes3.dex", "AndroidManifest.xml", "resources.arsc",
-                 "assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm", *("assets/" + n for n in STRINGS)}
-    compare_names("Generated Android content", generated, reviewed)
-    for name in generated:
-        if expected[name] != reviewed[name]:
-            raise ValueError(f"Generated Android output differs from approved content {name}")
     vcs = intermediates / "version_control_info_file/release/extractReleaseVersionControlInfo/version-control-info.textproto"
     if vcs.read_text(encoding="utf-8").splitlines() != [
         "repositories {", "  system: GIT", '  local_root_path: "$PROJECT_DIR"', f'  revision: "{revision}"', "}"

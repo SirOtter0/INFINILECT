@@ -1,6 +1,94 @@
 # Building and reviewing 0.1.1
 
-## Authority and isolation
+## Build from the distributed sources
+
+Use a fresh worker for each host. Windows Server 2022 x64 with Git Bash
+produces the Windows ZIP. Ubuntu 24.04 x86_64 produces the Linux tar.gz.
+Both jobs also build Android. Use a short, private, empty parent directory,
+a case-preserving filesystem and a toolchain you trust. Do not mix the
+release attachments with GitHub's automatic source snapshots.
+
+Obtain the following seven files from the same release. Authenticate
+`APPROVED_SHA` (40 lowercase hex digits) and the SHA-256 of
+`SHA256SUMS-sources.txt` independently, for example from the approved review
+record. A checksum downloaded alongside the files alone cannot authenticate them.
+
+| File | Purpose |
+| --- | --- |
+| `INFINILECT-0.1.1-<APPROVED_SHA>.tar.gz` | Application, tools, Gradle wrapper, pins and licenses |
+| `source-details.zip` | Raw commit, recursive tree listing, vendor SBOMs, source inputs and OkHttp material |
+| `SOURCES.md` | Mapping of binaries to source revisions |
+| `OpenJDK21U-jdk-sources_21.0.13.1_2.tar.gz` and `temurin-build-8d9fd6fa96e5.tar.gz` | Shared Desktop sources and build scripts |
+| `foxlet-translate-0eff2a150323.tar.gz` | Android translation SDK sources |
+| `SHA256SUMS-sources.txt` | Six file digests |
+
+From Git, check out the approved commit detached and proceed directly to
+[the common build](#common-build). From the seven files, first reconstruct
+a single-commit Git repository. The archive lacks .git and the build embeds
+the commit in both Desktop and Android. A new local commit would change
+that identity. These commands require no GitHub checkout or author credentials.
+
+Set absolute paths in ASSETS (downloads) and RESTORE (unused directory)
+and supply SOURCES_SHA256 from the independent record. Use forward slashes
+and drive letters on Windows. Run the following in Bash with Git, GNU
+coreutils, tar and Python 3.12+ on PATH. Work in a clean shell without Git
+overrides or custom filters. Stop on any failure.
+
+~~~bash
+set -euo pipefail
+cd "${ASSETS:?}"
+[[ ${APPROVED_SHA:?} =~ ^[0-9a-f]{40}$ ]]
+[[ ${SOURCES_SHA256:?} =~ ^[0-9a-f]{64}$ ]]
+printf '%s  SHA256SUMS-sources.txt\n' "$SOURCES_SHA256" | sha256sum --check
+sha256sum --strict --check SHA256SUMS-sources.txt
+mkdir "${RESTORE:?}"
+tar -xzf "INFINILECT-0.1.1-$APPROVED_SHA.tar.gz" -C "$RESTORE"
+python3 -m zipfile -e source-details.zip "$RESTORE/details"
+cd "$RESTORE/INFINILECT-$APPROVED_SHA"
+git init --quiet --template= --object-format=sha1
+git config core.longpaths true
+git add -f -- .
+git update-index --chmod=+x gradlew tools/INFINILECT
+tree=$(git write-tree)
+git ls-tree -r "$tree" > "$RESTORE/tree"
+cmp "$RESTORE/tree" "$RESTORE/details/application.tree"
+revision=$(git hash-object -t commit -w "$RESTORE/details/application.commit")
+test "$revision" = "$APPROVED_SHA"
+test "$(git rev-parse "$revision^{tree}")" = "$tree"
+printf '%s\n' "$revision" > .git/shallow
+git switch --detach "$revision"
+git fsck --full
+test -z "$(git status --porcelain)"
+~~~
+
+The two executable paths above are the complete 0.1.1 set. Git applies
+.gitattributes to gradlew.bat. A tree mismatch, even just a file mode,
+requires investigation. The shallow boundary records that the parent
+history is absent. Leave the vendor archives outside this checkout.
+
+## Common build
+
+The versioned build uses Temurin HotSpot 21.0.13.1+2 x64 (see checksums
+below), Gradle 9.7.1, Kotlin and Compose compiler 2.4.20, Compose Multiplatform
+1.12.1, Android Gradle Plugin 9.3.1 and SQLDelight 2.4.0. A concrete Linux
+tool set is Python 3.12.14, Git 2.56.1, Android platform 37.0 revision 2,
+Platform Tools 37.0.3 and Build Tools 36.0.0 and 37.0.0. Provision the SDK
+under ANDROID_HOME using the Android SDK Manager packages
+`platforms;android-37.0`, `platform-tools`, `build-tools;36.0.0` and
+`build-tools;37.0.0` under the applicable terms. Record actual revisions.
+CI images, host utilities and SDK package revisions can move.
+
+The archives supply corresponding sources. The build downloads prebuilt
+dependencies, including the verified JDK, Gradle distribution, plugins,
+Google Maven and Maven Central components. Keep the wrapper checksum and
+`gradle/verification-metadata.xml` intact. The app task downloads Foxlet
+v0.5.0 or accepts `--foxlet /absolute/path/foxlet-v0.5.0.aar` on
+release_build.py. Its required SHA-256 is
+`5dbb384907d69c2aba129fd15dba30dda94ede0fa556dc6a167d041ee479ec0e`.
+An AAR alone does not make the fresh build offline. Rebuilding the vendor
+sources or substituting a local JDK may change bytes and fail verification.
+
+### Authority and isolation
 
 Start from an independently approved full SHA and a clean, trusted bootstrap
 checkout at that SHA. Compare the workflow and tools with that revision before
@@ -48,8 +136,15 @@ case "$(uname -s)" in
   Linux) archive=linux-x86_64.tar.gz ;;
   *) archive=windows-x64.zip ;;
 esac
+(cd desktopApp/build/distributions && sha256sum --check "INFINILECT-0.1.1-$archive.sha256")
+(cd androidApp/build/distributions && sha256sum --check INFINILECT-0.1.1-code3-UNSIGNED.apk.sha256)
 python3 -B tools/package_desktop.py --verify "desktopApp/build/distributions/INFINILECT-0.1.1-$archive"
 ~~~
+
+Keep each archive, its .sha256 and its .files.sha256 inventory together.
+Compare the final file hashes against the independently approved candidates
+for that same revision. The APK must remain unsigned. The per-entry inventory
+covers unpacked bytes. The two checkers also validate the containers.
 
 Follow both OS jobs in Verification for closure tests, upgrade and restoration.
 Use only src/desktopApp/build/distributions and src/androidApp/build/distributions
@@ -83,6 +178,49 @@ from the isolated workflow with a matching approved SHA. This does not defend
 against a compromised host, malicious authorized commit, modified bootstrap
 tools, concurrent privileged writes or collusion to change all trusted pins.
 Keep an independent record of the approved revision and final digests.
+
+## Review compiled outputs
+
+A normal isolated run checks both sets before staging either package.
+A mismatch lists the reference path, member, expected and observed SHA-256
+or absence. Inspect `packaging/desktop-project.sha256` for the three Gradle
+project JARs and `packaging/android-generated.sha256` for the merged DEX,
+ART profiles, prepared Compose strings, manifest and resource table.
+[The collector](../../tools/project_references.py) reads compiler and AGP
+outputs directly. A missing compiler file or changed output layout requires
+investigation of the build tasks and the collector first.
+
+1. Review the intended code diff and pin the full development commit.
+   Use the common environment above on two independent clean workers,
+   preferably Windows and Ubuntu. From the trusted bootstrap checkout run
+   the following instead of the normal build, with a new WORK on each.
+
+~~~bash
+python3 -I -B tools/release_build.py "$APPROVED_SHA" "$WORK/review" --propose-references
+test "$(cat "$WORK/review/proposals/REVISION")" = "$APPROVED_SHA"
+for name in desktop-project.sha256 android-generated.sha256; do
+  diff -u "packaging/$name" "$WORK/review/proposals/$name" || test "$?" -eq 1
+done
+~~~
+
+2. This runs the same private checkout, JDK and wrapper checks, strict
+   dependency verification, tests, lint and compilation. It stops before
+   distribution checks and staging. Treat every output as unapproved.
+   Compare both workers' REVISION and proposal files byte for byte with
+   `cmp`. Stop on any discrepancy. Inspect changed JAR entries, DEX classes,
+   profiles and resources against the reviewed source changes. Account for
+   additions and removals explicitly. Never copy a value from a failed CI
+   log as approval.
+3. Edit only justified lines in the tracked references in a separate
+   reviewable commit. Include the development SHA, old and new hashes,
+   independent build evidence and reasons in the PR. Require explicit
+   reviewer approval for each change. These proposals never update
+   Gradle metadata, third-party runtime tables, android-payload.sha256,
+   SDK or Temurin pins. Review dependency and license changes separately.
+4. Repeat the normal isolated build and all package checks on the final
+   commit on both systems. Compare inventories, regenerate sources and
+   record the new archive digests. Even a pins-only change updates embedded
+   revision metadata. Never distribute outputs from proposal mode.
 
 ## Java update procedure
 
@@ -143,4 +281,6 @@ APK immutable. Run `python3 -B tools/check_signed.py UNSIGNED.apk SIGNED.apk APP
 using the independently recorded digest. This read-only check invokes
 apksigner, requires a sole approved certificate with v2 and v3, validates
 package identity and alignment, and compares all payload entries including
-compression and uncompressed bytes. Then follow the [physical upgrade procedure](ANDROID_SIGNING_AND_UPGRADE_TEST.md).
+compression and uncompressed bytes. Build Tools 37 reports the v3 signer
+on the full range. A second check for API 26–27 must also identify the v2
+signer. See the [policy and physical upgrade procedure](ANDROID_SIGNING_AND_UPGRADE_TEST.md).

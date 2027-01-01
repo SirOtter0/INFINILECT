@@ -491,7 +491,7 @@ exit 1
         with zipfile.ZipFile(self.own, "a") as jar:
             jar.writestr("org/infinilect/Unexpected.class", b"synthetic fixture")
         shutil.copyfile(self.own, self.root / "app/build/libs/app-desktop-0.1.1.jar")
-        with self.assertRaisesRegex(ValueError, "Project JAR mismatch"):
+        with self.assertRaisesRegex(ValueError, r"desktop-project\.sha256  app-desktop-0\.1\.1\.jar"):
             package_linux.inventory()
 
     def test_native_checksum(self):
