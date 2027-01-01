@@ -18,7 +18,7 @@ import org.infinilect.core.PublicationId
 /** Dialog-local presentation only; source/reader/download owners remain authoritative. */
 internal data class CatalogActionPolicy(val mayRead:Boolean=true,val mayDownload:Boolean=true)
 internal val LocalCatalogActions=staticCompositionLocalOf {CatalogActionPolicy()}
-internal data class CatalogPresentation(val info:CatalogPublicationInfo?=null,val checking:Boolean=false,val failed:Boolean=false,val verifying:Boolean=false)
+internal data class CatalogPresentation(val info:CatalogPublicationInfo?=null,val checking:Boolean=false,val failed:Boolean=false,val verifying:Boolean=false,val failure:CatalogErrorKind?=null)
 
 @Composable
 internal fun catalogPresentation(source:CatalogPublicationSource?,id:PublicationId,retry:Int,verify:Boolean=false):State<CatalogPresentation> = key(source,id,retry) {
@@ -29,7 +29,7 @@ internal fun catalogPresentation(source:CatalogPublicationSource?,id:Publication
                 currentCoroutineContext().ensureActive()
                 value=CatalogPresentation(info=info)
             }catch(e:CancellationException){throw e}
-            catch(_:Exception){currentCoroutineContext().ensureActive();value=CatalogPresentation(failed=true)}
+            catch(e:Exception){currentCoroutineContext().ensureActive();value=CatalogPresentation(failed=true,failure=(e as? CatalogSourceException)?.kind)}
         }
     }
 }
@@ -57,6 +57,8 @@ internal fun CatalogEpubState.label()=when(this) {
     CatalogEpubState.INCOMPATIBLE->UiText.WIKI_EPUB_INCOMPATIBLE
     CatalogEpubState.EXPORTABLE->UiText.WIKI_EPUB_EXPORTABLE
     CatalogEpubState.TEMPORARY_ERROR->UiText.WIKI_EPUB_TEMPORARY
+    CatalogEpubState.ADVERTISED->UiText.CATALOG_EPUB_ADVERTISED
+    CatalogEpubState.TOO_LARGE->UiText.CATALOG_EPUB_TOO_LARGE
 }
 
 internal fun CatalogRightsState.label()=when(this) {
@@ -65,6 +67,8 @@ internal fun CatalogRightsState.label()=when(this) {
     CatalogRightsState.UNKNOWN->UiText.WIKI_RIGHTS_UNKNOWN
     CatalogRightsState.RESTRICTED->UiText.WIKI_RIGHTS_RESTRICTED
     CatalogRightsState.PENDING->UiText.WIKI_RIGHTS_PENDING
+    CatalogRightsState.US_PUBLIC_DOMAIN->UiText.CATALOG_RIGHTS_US_PUBLIC_DOMAIN
+    CatalogRightsState.COPYRIGHTED->UiText.CATALOG_RIGHTS_COPYRIGHTED
 }
 
 /** Defense in depth for an adapter-validated page URL. No URI is resolved/fetched.
@@ -79,20 +83,20 @@ internal fun safeCatalogOfficialPage(value:String):Boolean {
 }
 
 @Composable
-internal fun CatalogPublicationStatus(presentation:CatalogPresentation,openOfficialPage:(String)->Unit,checkEpub:(()->Unit)?=null,retry:()->Unit) {
+internal fun CatalogPublicationStatus(source:String,presentation:CatalogPresentation,openOfficialPage:(String)->Unit,checkEpub:(()->Unit)?=null,retry:()->Unit) {
     val strings=LocalAppStrings.current
     var openFailed by remember(presentation.info?.officialUrl) {mutableStateOf(false)}
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
         if(presentation.checking) Text(strings[if(presentation.verifying)UiText.WIKI_CHECKING_EPUB else UiText.WIKI_CATALOG_CHECKING],style=MaterialTheme.typography.caption,
             modifier=Modifier.semantics {liveRegion=LiveRegionMode.Polite})
         if(presentation.failed) {
-            Text(strings[UiText.WIKI_CATALOG_ERROR],style=MaterialTheme.typography.body2,modifier=Modifier.semantics {liveRegion=LiveRegionMode.Polite})
+            Text(presentation.failure?.let {strings.status(catalogFailureMessage(source,it))} ?: strings[UiText.WIKI_CATALOG_ERROR],style=MaterialTheme.typography.body2,modifier=Modifier.semantics {liveRegion=LiveRegionMode.Polite})
             TextButton(retry,Modifier.heightIn(min=48.dp)) {Text(strings[UiText.RETRY])}
         }
         presentation.info?.let {info ->
-            Text(strings[info.kind.label()],style=MaterialTheme.typography.subtitle2)
+            info.kind?.let {Text(strings[it.label()],style=MaterialTheme.typography.subtitle2)}
             Text(strings[info.epubState.label()],style=MaterialTheme.typography.body2)
-            if(info.epubState!=CatalogEpubState.WEB_ONLY) {
+            if(info.statesRights) {
                 Text(strings[info.rightsState.label()],style=MaterialTheme.typography.body2)
                 if(checkEpub!=null) {
                     TextButton(if(info.authorized)checkEpub else retry,Modifier.heightIn(min=48.dp)) {Text(strings[if(info.authorized)UiText.WIKI_CHECK_EPUB else UiText.WIKI_RECHECK_RIGHTS])}

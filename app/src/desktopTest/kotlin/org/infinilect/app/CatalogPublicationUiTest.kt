@@ -146,6 +146,49 @@ class CatalogPublicationUiTest {
         }finally{scene.close();runCurrent()}
     }
 
+    private fun TestScope.details(strings:LocalizedStrings,answer:suspend()->CatalogPublicationInfo,check:(ImageComposeScene,()->Unit)->Unit) {
+        val dispatcher=StandardTestDispatcher(testScheduler);val scene=ImageComposeScene(320,2400,Density(1f,1.8f),coroutineContext=dispatcher)
+        val source=object:CatalogPublicationSource {override suspend fun catalogInfo(id:PublicationId)=answer()}
+        var frame=0L;val draw={repeat(8){runCurrent();scene.render(++frame*16_666_667L).close()};runCurrent()}
+        try {
+            scene.setContent {CompositionLocalProvider(LocalAppStrings provides strings) {ApplicationTheme(ApplicationThemeMode.LIGHT) {
+                PublicationDetails(book,"Project Gutenberg",close={},catalog=source){PublicationReadAction(null){}}
+            }}}
+            draw();check(scene,draw)
+        }finally{scene.close();runCurrent()}
+    }
+    @Test fun aBookCatalogSeparatesItsFileItsUsStatusAndTheReadersCountry()=runTest {
+        val page="https://www.gutenberg.org/ebooks/84"
+        for(strings in listOf("en","es","ca").map(::table)) {
+            fun known(epub:CatalogEpubState,rights:CatalogRightsState)=CatalogPublicationInfo(null,epub,officialUrl=page,authorized=epub==CatalogEpubState.ADVERTISED && rights==CatalogRightsState.US_PUBLIC_DOMAIN,rightsState=rights,subjects=listOf("Gothic fiction","Science fiction"))
+            fun readable(scene:ImageComposeScene)=!action(scene,strings[UiText.UI_START_READING]).config.contains(SemanticsProperties.Disabled)
+            details(strings,{known(CatalogEpubState.ADVERTISED,CatalogRightsState.US_PUBLIC_DOMAIN)}) {scene,_->
+                val shown=text(scene);assertEquals(1,shown.count {it==strings[UiText.CATALOG_EPUB_ADVERTISED]});assertEquals(1,shown.count {it==strings[UiText.CATALOG_RIGHTS_US_PUBLIC_DOMAIN]})
+                assertTrue("EPUB" in shown);assertTrue("Gothic fiction; Science fiction" in shown);assertTrue(readable(scene))
+                assertTrue(strings[UiText.WIKI_OFFICIAL_PAGE] in shown);assertFalse(strings[UiText.WIKI_CHECK_EPUB] in shown);assertFalse(strings[UiText.WIKI_KIND_UNKNOWN] in shown)
+            }
+            details(strings,{known(CatalogEpubState.ADVERTISED,CatalogRightsState.COPYRIGHTED)}) {scene,_->
+                assertTrue(strings[UiText.CATALOG_RIGHTS_COPYRIGHTED] in text(scene));assertFalse(readable(scene))
+            }
+            // Rights are only looked up for a file that can be used: nothing is claimed about them here.
+            for(epub in listOf(CatalogEpubState.TOO_LARGE,CatalogEpubState.WEB_ONLY,CatalogEpubState.UNAVAILABLE)) details(strings,{known(epub,CatalogRightsState.UNKNOWN)}) {scene,_->
+                assertTrue(strings[epub.label()] in text(scene));assertFalse(strings[UiText.WIKI_RIGHTS_UNKNOWN] in text(scene),"$epub");assertFalse(readable(scene))
+                assertTrue(strings[UiText.WIKI_OFFICIAL_PAGE] in text(scene))
+                if(epub==CatalogEpubState.TOO_LARGE) {assertEquals(1,text(scene).count {it==strings[epub.label()]});assertTrue("EPUB" in text(scene))}
+            }
+        }
+    }
+    @Test fun aCatalogThatCannotAnswerSaysWhyAndCanBeAskedAgain()=runTest {
+        for(strings in listOf("en","es","ca").map(::table)) {
+            var busy=true;val reason=strings.status(catalogFailureMessage("Project Gutenberg",CatalogErrorKind.HTTP_RATE_LIMITED));assertTrue("Project Gutenberg" in reason)
+            details(strings,{if(busy)throw CatalogSourceException(CatalogErrorKind.HTTP_RATE_LIMITED) else CatalogPublicationInfo(null,CatalogEpubState.ADVERTISED,authorized=true,rightsState=CatalogRightsState.US_PUBLIC_DOMAIN)}) {scene,draw->
+                assertEquals(1,text(scene).count {it==reason});assertFalse(strings[UiText.WIKI_CATALOG_ERROR] in text(scene))
+                busy=false;assertTrue(action(scene,strings[UiText.RETRY]).config[SemanticsActions.OnClick].action!!.invoke());draw()
+                assertFalse(reason in text(scene));assertTrue(strings[UiText.CATALOG_EPUB_ADVERTISED] in text(scene))
+            }
+        }
+    }
+
     private class RetainedBackend(val publication:Publication):DownloadBackend {
         override fun capability(id:PublicationId)=DownloadCapability.AUTHORIZED_SOURCE
         override suspend fun load()=snapshot()

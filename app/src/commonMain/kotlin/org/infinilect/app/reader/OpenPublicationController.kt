@@ -24,6 +24,8 @@ import org.infinilect.core.PublicationSource
 import org.infinilect.core.ResourceLoader
 import org.infinilect.app.progress.ProgressPersistence
 import org.infinilect.app.acquisition.selectResource
+import org.infinilect.app.discovery.CatalogSourceException
+import org.infinilect.app.discovery.catalogFailureMessage
 
 internal sealed interface OpenPublicationState {
     data object Idle : OpenPublicationState
@@ -51,6 +53,7 @@ internal class OpenPublicationController(
     private val pdfPreparer: PdfPreparer? = null,
     private val translation: EpubTranslationService? = null,
     private val offline: org.infinilect.app.downloads.OfflineDownloads? = null,
+    private val sourceName: String? = null,
     private val onOpened: (Publication) -> Unit = {},
 ) {
     private val mutableState = MutableStateFlow<OpenPublicationState>(OpenPublicationState.Idle)
@@ -173,7 +176,9 @@ internal class OpenPublicationController(
                 throw error
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
-                val message = when (error) {
+                // The source's own reason, even when a preparer reports it as its cause.
+                val refusal = generateSequence(error as Throwable?) { it.cause }.take(4).firstNotNullOfOrNull { it as? CatalogSourceException }
+                val message = if (refusal != null && sourceName != null) catalogFailureMessage(sourceName, refusal.kind) else when (error) {
                     is org.infinilect.app.downloads.DownloadException -> "The retained file is unavailable. Check Downloads or retry online."
                     is PdfException -> error.failure.userMessage
                     is EpubException -> error.failure.userMessage

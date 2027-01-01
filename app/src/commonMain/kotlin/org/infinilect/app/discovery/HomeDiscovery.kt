@@ -44,16 +44,20 @@ internal class HomeDiscovery(private val options: List<SourceOption>, private va
             coroutineScope {
                 options.filter { it.visibleInCatalogs(preferences.showCatalogOnlySources) }.map { option -> async {
                     try {
-                        val query = if ((option.source as? DiscoverySource)?.canBrowseGenres == true) "*" else "classics"
+                        val mode = if (preferences.wikisourceAllResults) ReadabilityMode.ALL else ReadabilityMode.READABLE
+                        val source = option.source as? DiscoverySource
+                        // A catalog with lists already publishes a selection; any other is asked for one.
+                        val request = source?.catalogRoot?.let { DiscoveryRequest("", section = it) }
+                            ?: DiscoveryRequest(if (source?.canBrowseGenres == true) "*" else "classics")
                         diagnostics.event(TechnicalEvent.GENERAL_STARTED, stamp)
-                        val page = catalog.load(option.source.id, DiscoveryRequest(query, readabilityMode = if (preferences.wikisourceAllResults) ReadabilityMode.ALL else ReadabilityMode.READABLE, assessCandidates = false))
+                        val page = catalog.load(option.source.id, request.copy(readabilityMode = mode, assessCandidates = false))
                         if (stamp != generation) diagnostics.event(TechnicalEvent.STALE_RESPONSE, stamp)
                         ensureActive()
                         diagnostics.event(TechnicalEvent.REQUEST_COMPLETE, stamp)
                         if (stamp == generation) mutable.update { state ->
                             val previous = state.rows.firstOrNull { it.key == "general" }?.entries.orEmpty()
                                 .filter { it.publication.id.sourceId != option.source.id }
-                            val entries = distinctEntries(previous + page.entries)
+                            val entries = distinctEntries(previous + page.entries.shownIn(mode))
                             val general = if (entries.isEmpty()) emptyList() else listOf(DiscoveryRow("general", DiscoveryStrings.GENERAL, entries))
                             state.copy(rows = general + state.rows.filter { it.key != "general" })
                         }

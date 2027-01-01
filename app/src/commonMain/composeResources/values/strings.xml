@@ -540,7 +540,7 @@
     <string name="dl_read">Read offline</string>
     <string name="dl_http_error">The source rejected the download or is temporarily unavailable. Retry later.</string>
     <string name="dl_rights_unverified">INFINILECT could not verify an explicit permission to keep this publication offline. No file was downloaded.</string>
-    <string name="dl_unsupported_format">This publication has no authorized file in a supported format within the download limits. Internet Archive currently supports TXT and PDF; EPUB and CBZ are not offered by this adapter.</string>
+    <string name="dl_unsupported_format">This publication has no authorized file in a supported format within the download limits.</string>
     <string name="source_show_catalog_only">Show sources without integrated reading</string>
     <string name="source_show_catalog_only_description">Includes catalogs whose books cannot yet be opened directly in INFINILECT.</string>
     <string name="source_catalog_only_name">%1$s · catalog only</string>
@@ -566,6 +566,17 @@
     <string name="wiki_catalog_error">Page capabilities could not be checked. Reading and download availability are unconfirmed.</string>
     <string name="wiki_official_page">Open official page</string>
     <string name="wiki_official_open_failed">The official page could not be opened.</string>
+    <string name="catalog_epub_advertised">EPUB available from the source. The file is checked before it opens.</string>
+    <string name="catalog_epub_too_large">This EPUB exceeds the 32 MiB that the current reader supports. Use the official page.</string>
+    <string name="catalog_rights_us_public_domain">The source states that this work is in the public domain in the USA. It may still be protected in your country: check its law before reading or downloading it.</string>
+    <string name="catalog_rights_copyrighted">The source declares this work copyrighted. INFINILECT does not acquire it. Read its terms on the official page.</string>
+    <string name="catalog_not_authorized">%1$s does not offer this work as a file INFINILECT can open. Use its official page.</string>
+    <string name="explore_back">Back</string>
+    <string name="explore_catalog">Explore %1$s</string>
+    <string name="explore_popular">Most popular</string>
+    <string name="explore_recent">Recently added</string>
+    <string name="explore_shelves">Reading lists</string>
+    <string name="explore_classes">Library classifications</string>
     <string name="wiki_kind_text">Work text · completeness unverified</string>
     <string name="wiki_epub_exportable">The service offered an EPUB; file validation is pending.</string>
     <string name="wiki_epub_check_timeout">The EPUB check took too long. You can retry it here.</string>

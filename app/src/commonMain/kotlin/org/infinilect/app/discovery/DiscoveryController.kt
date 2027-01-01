@@ -9,13 +9,18 @@ import org.infinilect.core.*
 
 internal data class CatalogResults(val id: SourceId, val entries: List<DiscoveryEntry> = emptyList(),
     val nextToken: String? = null, val loading: Boolean = false, val failed: Boolean = false, val pages: Int = 0, val pendingToken: String? = null,
-    val interrupted: Boolean = false, val failure: CatalogErrorKind? = null, val candidates: List<DiscoveryEntry> = emptyList(), val assessmentLimited: Boolean = false, val hadCatalogMatches: Boolean = false, val assessmentFailed: Boolean = false)
+    val interrupted: Boolean = false, val failure: CatalogErrorKind? = null, val candidates: List<DiscoveryEntry> = emptyList(), val assessmentLimited: Boolean = false, val hadCatalogMatches: Boolean = false, val assessmentFailed: Boolean = false,
+    val sections: List<CatalogSection> = emptyList())
 internal data class DiscoveryState(val query: String = "", val request: DiscoveryRequest? = null,
     val enabled: Set<SourceId> = emptySet(), val genre: Genre? = null, val language: String? = null,
     val catalogs: List<CatalogResults> = emptyList(), val generation: Long = 0, val invalidQuery: Boolean = false,
-    val showCatalogOnlySources: Boolean = false, val readabilityMode: ReadabilityMode = ReadabilityMode.READABLE, val checkingReadability: Boolean = false) {
+    val showCatalogOnlySources: Boolean = false, val readabilityMode: ReadabilityMode = ReadabilityMode.READABLE, val checkingReadability: Boolean = false,
+    /** Way from the start of a catalog to the list being shown; empty outside its lists. */
+    val trail: List<CatalogSection> = emptyList()) {
     // Immutable snapshot: scrolling/readers of the same state borrow one list.
-    val entries = distinctEntries(catalogs.flatMap { it.entries })
+    val entries = distinctEntries(catalogs.flatMap { it.entries }).shownIn(readabilityMode)
+    val sections = catalogs.flatMap { it.sections }
+    val section get() = trail.lastOrNull()
     val loading get() = catalogs.any { it.loading }
 }
 /** One latest intent and at most one active page per source; old callbacks cannot mutate new intent. */
@@ -31,7 +36,11 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
     val visibleOptions get() = options.filter { it.visibleInCatalogs(state.value.showCatalogOnlySources) }
     private val readableIds = options.filter { it.source is ReadabilityCatalogSource }.map { it.source.id }.toSet()
     val hasReadableSources get() = state.value.enabled.any { it in readableIds }
+    val filtersAvailability get() = hasReadableSources ||
+        options.any { it.source.id in state.value.enabled && (it.source as? DiscoverySource)?.marksAvailability == true }
     fun isReadableSource(id: SourceId) = id in readableIds
+    /** Where browsing can start: the enabled catalogs that publish lists. */
+    val catalogRoots get() = options.filter { it.source.id in state.value.enabled }.mapNotNull { (it.source as? DiscoverySource)?.catalogRoot }
 
     private var verification: Job? = null
     private var automaticStarted = false
@@ -182,6 +191,7 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
     private val requests = mutableMapOf<SourceId, Job>()
     private var sequence = 0L
     private var interruptedEdit = false
+    private var submitted = CompletableDeferred<Unit>()
     fun catalogOnlyVisibility(show: Boolean) {
         if (!job.isActive || state.value.showCatalogOnlySources == show) return
         val enabled = options.filter { it.visibleInCatalogs(show) && it.source.id in selectedSources }.map { it.source.id }.toSet()
@@ -192,15 +202,17 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
             (previous.genre == null || (it.source as? DiscoverySource)?.canBrowseGenres == true) }
         val catalogs = previous.catalogs.filter { it.id in enabled } +
             if (previous.request == null) emptyList() else added.map { CatalogResults(it.source.id, interrupted = paused) }
-        mutable.value = previous.copy(enabled = enabled, catalogs = catalogs, showCatalogOnlySources = show)
+        val shown = previous.copy(enabled = enabled, catalogs = catalogs, showCatalogOnlySources = show)
+        if (previous.section?.sourceId?.let { it in hidden } == true) { mutable.value = shown.copy(trail = emptyList()); submitSearch(explicit = false); return }
+        mutable.value = shown
         // Existing visible requests/results remain intact; hiding never refetches Internet Archive.
         if (!paused && previous.request != null) added.forEach { fetch(it.source.id) }
     }
     fun edit(raw: String) {
         if (!job.isActive) return
         retire()
-        mutable.value = mutable.value.copy(query = raw.take(1024), request = null, catalogs = emptyList(), generation = sequence, invalidQuery = false, checkingReadability = false)
-        debounce = scope.launch { delay(350); submitSearch(explicit = false) }
+        mutable.value = mutable.value.copy(query = raw.take(1024), trail = emptyList(), request = null, catalogs = emptyList(), generation = sequence, invalidQuery = false, checkingReadability = false)
+        debounce = scope.launch { delay(350); submitSearch(explicit = false, typed = true) }
     }
     fun filter(id: SourceId) {
         if (visibleOptions.none { it.source.id == id }) return
@@ -208,9 +220,17 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
         val visible = visibleOptions.map { it.source.id }.toSet()
         mutable.value = state.value.copy(enabled = selectedSources intersect visible); submitSearch(explicit = false)
     }
-    fun genre(value: Genre?) { mutable.value = state.value.copy(genre = value); submitSearch(explicit = false) }
+    fun genre(value: Genre?) { mutable.value = state.value.copy(genre = value, trail = emptyList()); submitSearch(explicit = false) }
     fun language(value: String?) { mutable.value = state.value.copy(language = value); submitSearch(explicit = false) }
-    fun browse(value: Genre) { mutable.value = state.value.copy(query = "", genre = value); submitSearch(explicit = false) }
+    fun browse(value: Genre) { mutable.value = state.value.copy(query = "", genre = value, trail = emptyList()); submitSearch(explicit = false) }
+    /** Shows a list published by one catalog, instead of a search. Returning to a list already visited shortens the way back. */
+    fun explore(section: CatalogSection) {
+        val current = state.value
+        if (!job.isActive || section.sourceId !in current.enabled) return
+        mutable.value = current.copy(query = "", genre = null, trail = current.trail.takeWhile { it != section } + section)
+        submitSearch(explicit = false)
+    }
+    fun leaveSection() { mutable.value = state.value.copy(trail = state.value.trail.dropLast(1)); submitSearch(explicit = false) }
     fun resetFilters() {
         selectedSources = defaults()
         mutable.value = state.value.copy(enabled = selectedSources intersect visibleOptions.map { it.source.id }.toSet(), genre = null, language = null)
@@ -225,22 +245,25 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
         debounce = null
         requests.values.forEach { it.cancel() }
         requests.clear()
+        submitted = CompletableDeferred()
     }
     fun submit() = submitSearch(explicit = true)
 
-    private fun submitSearch(explicit: Boolean) {
+    private fun submitSearch(explicit: Boolean, typed: Boolean = false) {
         if (!job.isActive) return
         interruptedEdit = false
-        val current = state.value
+        val current = state.value.let { if (it.section?.sourceId?.let { id -> id !in it.enabled } == true) it.copy(trail = emptyList()) else it }
         val query = try { normalizedQuery(current.query) } catch (_: IllegalArgumentException) {
             retire()
             mutable.value = current.copy(invalidQuery = true, request = null, catalogs = emptyList(), generation = sequence, checkingReadability = false); return
         }
-        val request = DiscoveryRequest(query, current.genre, current.language, current.readabilityMode)
-        val eligible = visibleOptions.filter { it.source.id in current.enabled &&
+        val section = current.section
+        val request = DiscoveryRequest(query, current.genre, current.language, current.readabilityMode, section = section)
+        val eligible = visibleOptions.filter { it.source.id in current.enabled && (section == null || it.source.id == section.sourceId) &&
             (current.genre == null || (it.source as? DiscoverySource)?.canBrowseGenres == true) }
         if (current.request == request && current.catalogs.map { it.id } == eligible.map { it.source.id }) {
             if (explicit) {
+                submitted.complete(Unit)
                 val failed = current.catalogs.filter { it.failed }
                 failed.forEach { fetch(it.id, it.pendingToken) }
                 if (current.readabilityMode == ReadabilityMode.READABLE &&
@@ -252,9 +275,9 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
             return
         }
         retire()
-        if (query.isEmpty() && current.genre == null) { mutable.value = current.copy(request = null, catalogs = emptyList(), generation = sequence, checkingReadability = false); return }
+        if (query.isEmpty() && current.genre == null && section == null) { mutable.value = current.copy(request = null, catalogs = emptyList(), generation = sequence, checkingReadability = false); return }
         mutable.value = current.copy(request = request, catalogs = eligible.map { CatalogResults(it.source.id, loading = true) }, generation = sequence, invalidQuery = false, checkingReadability = false)
-        eligible.forEach { fetch(it.source.id) }
+        eligible.forEach { fetch(it.source.id, pause = if (typed) (it.source as? DiscoverySource)?.typingPauseMillis ?: 0 else 0) }
         if (explicit && current.readabilityMode == ReadabilityMode.READABLE) {
             automaticStarted = true
             verifyResults()
@@ -272,13 +295,15 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
             if (id in readableIds) verifyResults()
         }
     }
-    private fun fetch(id: SourceId, token: String? = null) {
+    private fun fetch(id: SourceId, token: String? = null, pause: Long = 0) {
         val generation = state.value.generation
         val request = state.value.request ?: return
         if (state.value.catalogs.none { it.id == id }) return
         mutable.update { s -> s.copy(catalogs = s.catalogs.map { if (it.id == id) it.copy(loading = true, failed = false, pendingToken = token, interrupted = false, failure = null) else it }) }
+        val waiting = submitted
         requests[id] = scope.launch {
             try {
+                if (pause > 0) withTimeoutOrNull(pause) { waiting.await() }
                 val page = catalog.load(id, request, token)
                 ensureActive()
                 mutable.update { s ->
@@ -287,7 +312,7 @@ internal class DiscoveryController(private val options: List<SourceOption>, priv
                         if (row.id != id) return@map row
                         val entries = distinctEntries((if (token == null) emptyList() else row.entries) + page.entries).take(100)
                         val confirmed = entries.mapTo(mutableSetOf()) { it.publication.id }
-                        CatalogResults(id, entries, page.nextToken, pages = if (token == null) 1 else row.pages + 1,
+                        CatalogResults(id, entries, page.nextToken, sections = if (token == null) page.sections else row.sections, pages = if (token == null) 1 else row.pages + 1,
                             candidates = distinctEntries((if (token == null) emptyList() else row.candidates) + page.candidates)
                                 .filterNot { it.publication.id in confirmed }.take(32),
                             assessmentLimited = page.assessmentLimited,
@@ -326,8 +351,9 @@ internal fun DiscoveryState.resultStatus(): DiscoveryStatus? {
     if (loading) return DiscoveryStatus.SEARCHING
     if (catalogs.isEmpty()) return DiscoveryStatus.SELECT_SOURCES
     if (catalogs.any { it.candidates.isNotEmpty() }) return DiscoveryStatus.PENDING
-    if (entries.isNotEmpty()) return null
+    if (entries.isNotEmpty() || sections.isNotEmpty()) return null
     if (catalogs.any { it.failed || it.assessmentFailed || it.interrupted }) return DiscoveryStatus.PARTIAL_ERROR
+    if (catalogs.any { it.entries.isNotEmpty() }) return DiscoveryStatus.UNCONFIRMED // Every work received is hidden by the current mode.
     if (catalogs.any { it.assessmentLimited || it.nextToken != null }) return DiscoveryStatus.LIMITED
     if (readabilityMode == ReadabilityMode.READABLE && catalogs.any { it.hadCatalogMatches })
         return DiscoveryStatus.UNCONFIRMED

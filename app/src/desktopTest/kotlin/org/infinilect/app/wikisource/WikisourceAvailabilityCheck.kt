@@ -28,7 +28,7 @@ object WikisourceAvailabilityCheck {
                     val pub=checkNotNull(checked.metadata)
                     println("WIKI_SAMPLE "+buildJsonObject {
                         put("id",number);put("title",pub.title);put("url",pub.sourceUrl);put("resource",pub.resources.firstOrNull()?.key)
-                        put("kind",checked.kind.name);put("rights",checked.rightsState.name);put("rule",checked.rightsRule)
+                        put("kind",checked.kind?.name);put("rights",checked.rightsState.name);put("rule",checked.rightsRule)
                         put("technical",checked.epubState.name);put("authorized",checked.authorized)
                         put("readable",checked.authorized && checked.epubState==CatalogEpubState.VALIDATED)
                     })

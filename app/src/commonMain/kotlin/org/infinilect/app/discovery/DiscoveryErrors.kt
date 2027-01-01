@@ -7,7 +7,9 @@ import org.infinilect.app.search.SearchException
 /** Display-only classification; never raw transport messages or publication metadata. */
 internal enum class CatalogErrorKind {
     CONNECTION, TLS, TIMEOUT, HTTP_FORBIDDEN, HTTP_RATE_LIMITED, HTTP_ERROR,
-    REDIRECT, RESPONSE_FORMAT, INVALID_OPDS, INVALID_JSON, SEARCH_LINK, CANCELLED, INTERNAL
+    REDIRECT, RESPONSE_FORMAT, INVALID_OPDS, INVALID_JSON, SEARCH_LINK, CANCELLED, INTERNAL,
+    /** The catalog answered: this work has no file the application may acquire. */
+    NOT_AUTHORIZED,
 }
 internal open class CatalogSourceException(val kind: CatalogErrorKind, cause: Throwable? = null) :
     SearchException(catalogFailureMessage("Project Gutenberg", kind), cause)
@@ -26,5 +28,6 @@ internal fun catalogFailureMessage(source: String, kind: CatalogErrorKind?): Str
     CatalogErrorKind.SEARCH_LINK -> "$source did not supply a supported OPDS 2.0 search link."
     CatalogErrorKind.CANCELLED -> "$source interrupted the request. Retry."
     CatalogErrorKind.INTERNAL -> "$source could not complete the request. Retry."
+    CatalogErrorKind.NOT_AUTHORIZED -> "$source does not offer this work as a file INFINILECT can open. Use its official page."
     null -> DiscoveryStrings.sourceUnavailable(source)
 }

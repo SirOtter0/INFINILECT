@@ -155,7 +155,7 @@ internal fun PublicationDetails(publication: Publication, source: String, format
                     Column(Modifier.padding(horizontal=16.dp,vertical=16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // The reading action follows the cover. Catalog publications state first what can be read.
                         if(catalog==null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
-                        if(catalog!=null) CatalogPublicationStatus(catalogState,uriHandler::openUri,if(catalog.canCheckEpub)({verifyEpub=true;catalogRetry++}) else null) {verifyEpub=false;catalogRetry++}
+                        if(catalog!=null) CatalogPublicationStatus(source,catalogState,uriHandler::openUri,if(catalog.canCheckEpub)({verifyEpub=true;catalogRetry++}) else null) {verifyEpub=false;catalogRetry++}
                         if(collections!=null) PublicationOrganizationActions(displayed,collections,organizationCovers,feedback,downloads)
                         else downloads?.let {Row {org.infinilect.app.downloads.DownloadAction(displayed,it)}}
                         downloads?.let {manager ->
@@ -177,9 +177,10 @@ internal fun PublicationDetails(publication: Publication, source: String, format
                                 }
                             }
                         }
-                        if (subjects.isNotEmpty()) DetailLine(strings[UiText.UI_CATEGORIES], subjects.joinToString("; "))
+                        val categories = subjects.ifEmpty { catalogState.info?.subjects.orEmpty() }
+                        if (categories.isNotEmpty()) DetailLine(strings[UiText.UI_CATEGORIES], categories.joinToString("; "))
                         DetailLine(strings[UiText.UI_SOURCE], strings.sourceName(source))
-                        DetailLine(strings[UiText.UI_FORMAT], if(catalog!=null) catalogState.info?.let {strings[it.epubState.label()]} ?: strings[UiText.WIKI_CATALOG_CHECKING] else if(formats.isEmpty()) strings[UiText.UI_FORMAT_CHECKED_WHEN_OPENING] else publicationFormat(formats))
+                        DetailLine(strings[UiText.UI_FORMAT], if(catalog!=null) catalogState.info?.let {it.publishedFormat?.name ?: strings[it.epubState.label()]} ?: strings[UiText.WIKI_CATALOG_CHECKING] else if(formats.isEmpty()) strings[UiText.UI_FORMAT_CHECKED_WHEN_OPENING] else publicationFormat(formats))
                         if (displayed.languages.isNotEmpty()) DetailLine(strings[UiText.UI_LANGUAGES], displayed.languages.joinToString(", "))
                         if (progress != null) DetailLine(strings[UiText.UI_READING_PROGRESS], strings.format(UiText.UI_1_S_READ, (progress.progression * 100).toInt()))
                         displayed.rights?.let { DetailLine(strings[UiText.UI_SOURCE_RIGHTS_STATEMENT], it) }

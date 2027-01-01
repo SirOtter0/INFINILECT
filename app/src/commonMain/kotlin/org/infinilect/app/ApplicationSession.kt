@@ -59,7 +59,7 @@ internal class ApplicationSession(
         sources.loaderFor(option.source),decodingDispatcher,sources.progress,sources.textPreparer,option.epubReadingEnabled,sources.epubPreparer,sources.epubSettings,option.pageReadingEnabled,sources.pagePreparer,sources.pageSettings,option.pdfReadingEnabled,sources.pdfPreparer,sources.translation,onOpened = { publication ->
         collections.enteredReader(publication)
         sources.collections?.recordOpened(publication,clock())
-    },offline=sources.downloads)
+    },offline=sources.downloads,sourceName=option.name)
     private val mutableSearch=MutableStateFlow(session(sources.options.first()))
     val searchSession=mutableSearch.asStateFlow()
     private var savedReader: ReadingSession?=null
@@ -196,6 +196,8 @@ internal class ApplicationSession(
             (savedReader ?: searchSession.value).back(); savedReader?.close(); savedReader=null
             collections.leftReader(); observe(searchSession.value)
             when(destination.value) { Destination.LIBRARY -> collections.refreshLibrary(); Destination.HISTORY -> collections.refreshHistory(); Destination.HOME -> { collections.refreshLibrary(); collections.refreshHistory() }; else -> Unit }
+        } else if(destination.value==Destination.SEARCH && discovery.state.value.section!=null) {
+            discovery.leaveSection()
         } else if(destination.value!=Destination.HOME) {
             collections.dismissClearHistory(); navigate(Destination.HOME)
         }

@@ -48,12 +48,15 @@ internal class DiscoveryCatalog(private val sources: List<PublicationSource>,
                             }
                         require(page.entries.size <= 25 && page.entries.all { it.publication.id.sourceId == id })
                         require(page.nextToken == null || page.nextToken.length <= 2048)
+                        require(page.sections.size <= 1024 && page.sections.all { it.sourceId == id })
+                        // A service that filters by itself knows every language of a work, not only the listed one.
+                        val language = request.language.takeUnless { page.languageFiltered }
                         val filtered = page.entries.map(::boundedEntry).distinctBy { it.publication.id }
-                            .filter { entry -> request.language == null || entry.publication.languages.any { languageMatches(it, request.language) } }
+                            .filter { entry -> language == null || entry.publication.languages.any { languageMatches(it, language) } }
                         require(page.candidates.size <= 25 && page.candidates.all { it.publication.id.sourceId == id &&
                             it.readability in setOf(CatalogReadability.READABLE_CANDIDATE, CatalogReadability.TEMPORARY_ERROR) })
                         page.copy(entries = filtered, candidates = page.candidates.distinctBy { it.publication.id }.map(::boundedEntry)
-                            .filter { request.language == null || it.publication.languages.any { tag -> languageMatches(tag, request.language) } })
+                            .filter { language == null || it.publication.languages.any { tag -> languageMatches(tag, language) } })
                     } } catch (_: TimeoutCancellationException) { throw DiscoveryTimeout() }
                 }
             }, 1).also { pending[key] = it }

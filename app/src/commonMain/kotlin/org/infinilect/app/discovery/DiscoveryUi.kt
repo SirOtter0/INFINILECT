@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,7 +73,7 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
                     Text(strings.number(state.enabled.size), style = MaterialTheme.typography.caption, modifier = Modifier.weight(1f))
                     IconButton({ help = true }, Modifier.size(48.dp).semantics { contentDescription = strings[UiText.UI_ABOUT_CATALOG_SEARCH] }) { Text("?", style = MaterialTheme.typography.h6) }
                 }
-                if (controller.hasReadableSources) ReadabilitySelector(state.readabilityMode, application::wikisourceMode)
+                if (controller.filtersAvailability) ReadabilitySelector(state.readabilityMode, application::wikisourceMode)
                 if (state.genre != null || state.language != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.genre?.let { genre -> FilterChoice(strings.status(genre.label), true) { controller.genre(null) } }
                     state.language?.let { language -> FilterChoice(strings.status(DISCOVERY_LANGUAGES.getValue(language)), true) { controller.language(null) } }
@@ -81,8 +82,20 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
             } }
             DesktopScrollbar(position, Modifier.weight(1f), gutter = 16.dp) { bounds -> LazyVerticalGrid(GridCells.Adaptive(148.dp), bounds.fillMaxWidth(), state = position,
                 contentPadding = PaddingValues(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                fun sectionTitle(section: CatalogSection) = when (section.kind) {
+                    CatalogSectionKind.ROOT -> strings.format(UiText.EXPLORE_CATALOG, strings.sourceName(application.sourceName(section.sourceId)))
+                    CatalogSectionKind.POPULAR -> strings[UiText.EXPLORE_POPULAR]
+                    CatalogSectionKind.RECENT -> strings[UiText.EXPLORE_RECENT]
+                    CatalogSectionKind.SHELVES -> strings[UiText.EXPLORE_SHELVES]
+                    CatalogSectionKind.CLASSES -> strings[UiText.EXPLORE_CLASSES]
+                    CatalogSectionKind.PUBLISHED -> section.title
+                }
                 item(span = { GridItemSpan(maxLineSpan) }, key = "status", contentType = "status") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.section?.let { section -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(controller::leaveSection, Modifier.heightIn(min = 48.dp)) { Text(strings[UiText.EXPLORE_BACK]) }
+                            Text(sectionTitle(section), Modifier.weight(1f).semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.subtitle1)
+                        } }
                         if (state.loading || state.checkingReadability) LinearProgressIndicator(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
                         if (state.invalidQuery) Text(strings[UiText.UI_USE_AT_MOST_256_CHARACTERS_AND_NO_CONTROL_CHARACTERS], color = MaterialTheme.colors.error)
                         val status = state.resultStatus()
@@ -99,10 +112,9 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
                             DiscoveryStatus.PENDING, null -> null
                         }
                         label?.let { Text(strings[it], modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                        val canExploreWiki = state.readabilityMode == ReadabilityMode.READABLE &&
-                            state.catalogs.any { controller.isReadableSource(it.id) } &&
-                            status in setOf(DiscoveryStatus.LIMITED, DiscoveryStatus.UNCONFIRMED, DiscoveryStatus.PARTIAL_ERROR)
-                        if (canExploreWiki) TextButton({ application.wikisourceMode(ReadabilityMode.ALL) }, Modifier.heightIn(min = 48.dp)) {
+                        val canShowAll = state.readabilityMode == ReadabilityMode.READABLE && (status == DiscoveryStatus.UNCONFIRMED ||
+                            status in setOf(DiscoveryStatus.LIMITED, DiscoveryStatus.PARTIAL_ERROR) && state.catalogs.any { controller.isReadableSource(it.id) })
+                        if (canShowAll) TextButton({ application.wikisourceMode(ReadabilityMode.ALL) }, Modifier.heightIn(min = 48.dp)) {
                             Text(strings[UiText.WIKI_FILTER_SHOW_ALL])
                         }
                         state.catalogs.forEach { source ->
@@ -113,6 +125,19 @@ internal fun UnifiedSearchScreen(application: ApplicationSession, position: Lazy
                         }
                     }
                 }
+                // The start of a catalog already brings its most read works: their list opens from their heading.
+                val featured = state.sections.firstOrNull { it.kind == CatalogSectionKind.POPULAR }
+                    ?.takeIf { state.section?.kind == CatalogSectionKind.ROOT && state.entries.isNotEmpty() }
+                items(if (state.request == null && !state.invalidQuery) controller.catalogRoots else state.sections.filter { it != featured },
+                    key = { "section:${it.sourceId.value}:${it.key}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "section" }) { section ->
+                    SectionRow(sectionTitle(section)) { controller.explore(section) }
+                }
+                featured?.let { section -> item(span = { GridItemSpan(maxLineSpan) }, key = "featured", contentType = "section") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(sectionTitle(section), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.subtitle1)
+                        TextButton({ controller.explore(section) }, Modifier.heightIn(min = 48.dp)) { Text(strings[UiText.UI_VIEW_ALL]) }
+                    }
+                } }
                 items(state.entries, key = { it.publication.id.resultKey() }, contentType = { "publication" }) { entry ->
                     DiscoveryTile(entry, application, Modifier.fillMaxWidth()) { detail = entry }
                 }
@@ -220,8 +245,10 @@ private fun CloseSearchIcon() {
 @Composable
 internal fun ReadabilitySelector(mode: ReadabilityMode, select: (ReadabilityMode) -> Unit) {
     val strings = LocalAppStrings.current
+    val large = LocalDensity.current.fontScale > 1.3f
+    if (large) Text(strings[UiText.WIKI_FILTER_LABEL], style = MaterialTheme.typography.caption)
     Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-        Text(strings[UiText.WIKI_FILTER_LABEL], Modifier.weight(0.9f), style = MaterialTheme.typography.caption)
+        if (!large) Text(strings[UiText.WIKI_FILTER_LABEL], Modifier.weight(0.9f), style = MaterialTheme.typography.caption)
         for ((choice, label) in listOf(ReadabilityMode.READABLE to UiText.WIKI_FILTER_READABLE, ReadabilityMode.ALL to UiText.WIKI_FILTER_ALL)) {
             Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
                 .background(if (mode == choice) MaterialTheme.colors.primary.copy(alpha = 0.14f) else MaterialTheme.colors.surface)
@@ -231,6 +258,14 @@ internal fun ReadabilitySelector(mode: ReadabilityMode, select: (ReadabilityMode
                     color = if (mode == choice) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface)
             }
         }
+    }
+}
+
+@Composable
+private fun SectionRow(title: String, open: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colors.onSurface.copy(alpha = .06f))
+        .clickable(role = Role.Button, onClick = open).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+        Text(title, style = MaterialTheme.typography.body1)
     }
 }
 

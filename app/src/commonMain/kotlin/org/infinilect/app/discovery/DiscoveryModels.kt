@@ -8,7 +8,16 @@ import org.infinilect.core.*
 internal data class DiscoveryEntry(val publication: Publication, val subjects: List<String> = emptyList(), val description: String? = null, val thumbnail: String? = null, val readability: CatalogReadability? = null, val readabilityFailure: CatalogErrorKind? = null) {
     val genres = subjects.flatMap(::mappedGenres).toSet()
 }
-internal data class DiscoveryPage(val entries: List<DiscoveryEntry>, val nextToken: String? = null, val candidates: List<DiscoveryEntry> = emptyList(), val assessmentLimited: Boolean = false, val hadCatalogMatches: Boolean = entries.isNotEmpty() || candidates.isNotEmpty(), val assessmentFailed: Boolean = false)
+/** [languageFiltered] means the service itself applied the requested language. */
+internal data class DiscoveryPage(val entries: List<DiscoveryEntry>, val nextToken: String? = null, val candidates: List<DiscoveryEntry> = emptyList(), val assessmentLimited: Boolean = false, val hadCatalogMatches: Boolean = entries.isNotEmpty() || candidates.isNotEmpty(), val assessmentFailed: Boolean = false,
+    val sections: List<CatalogSection> = emptyList(), val languageFiltered: Boolean = false)
+/** A list that a catalog publishes for browsing. [key] is opaque outside its source; [title] is the
+ * provider's own name, shown as published unless [kind] has a translated one. */
+internal data class CatalogSection(val sourceId: SourceId, val key: String, val title: String, val kind: CatalogSectionKind = CatalogSectionKind.PUBLISHED) {
+    init { require(key.length in 1..256 && title.isNotBlank() && title.length <= 256) }
+}
+/** In display order. */
+internal enum class CatalogSectionKind { ROOT, POPULAR, RECENT, SHELVES, CLASSES, PUBLISHED }
 internal enum class Genre(val label: String, val archiveSubject: String) {
     SCIENCE_FICTION("Science fiction", "Science fiction"), FANTASY("Fantasy", "Fantasy"),
     MYSTERY("Mystery", "Detective and mystery stories"), HISTORY("History", "History"),
@@ -25,12 +34,21 @@ internal fun normalizedQuery(raw: String): String {
     require(raw.length <= 1024 && raw.none { it.code < 32 && !it.isWhitespace() || it.code in 127..159 })
     return raw.trim().split(Regex("\\s+")).joinToString(" ").also { require(it.length <= 256) }
 }
-internal data class DiscoveryRequest(val query: String, val genre: Genre? = null, val language: String? = null, val readabilityMode: ReadabilityMode = ReadabilityMode.READABLE, val assessCandidates: Boolean = true) {
-    init { require(query == normalizedQuery(query)); require(language == null || language in DISCOVERY_LANGUAGES.keys) }
+internal data class DiscoveryRequest(val query: String, val genre: Genre? = null, val language: String? = null, val readabilityMode: ReadabilityMode = ReadabilityMode.READABLE, val assessCandidates: Boolean = true, val section: CatalogSection? = null) {
+    init {
+        require(query == normalizedQuery(query)); require(language == null || language in DISCOVERY_LANGUAGES.keys)
+        require(section == null || query.isEmpty() && genre == null) { "A published list is not a search" }
+    }
 }
 internal val DISCOVERY_LANGUAGES = linkedMapOf("en" to "English", "es" to "Spanish", "ca" to "Catalan", "fr" to "French", "de" to "German", "pt" to "Portuguese")
 internal interface DiscoverySource {
     val canBrowseGenres: Boolean get() = false
+    /** Start of the lists this catalog publishes for browsing, when it has any. */
+    val catalogRoot: CatalogSection? get() = null
+    /** True when entries already say which works have no file to read. */
+    val marksAvailability: Boolean get() = false
+    /** Further quiet time before a search that is still being typed is sent. An explicit search never waits. */
+    val typingPauseMillis: Long get() = 0
     suspend fun discover(request: DiscoveryRequest, token: String? = null): DiscoveryPage
 }
 internal data class DiscoveryPreferences(val homeEnabled: Boolean = false, val personalized: Boolean = true,
