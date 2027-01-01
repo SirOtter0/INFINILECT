@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -258,6 +259,96 @@ class PrivateBuild(unittest.TestCase):
             package_desktop.windows_payload(files)
         self.assertEqual(set(files), retain | {"WINDOWS.txt"})
         self.assertEqual(len(retain), 19)
+
+
+class GeneratedReferences(unittest.TestCase):
+    """The review discovers what was compiled, here from synthetic sets of entries."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "project"
+        intermediates = self.root / "androidApp/build/intermediates"
+        self.release = intermediates / "dex/release"
+        for name in distribution.STRINGS:
+            self.write(distribution.prepared_string(self.root, name))
+        for folder, name in (("binary_art_profile", "baseline.prof"), ("binary_art_profile_metadata", "baseline.profm")):
+            self.write(intermediates / folder / "release/compileReleaseArtProfile" / name)
+        resources = intermediates / "optimized_processed_res/release/optimizeReleaseResources/resources-release-optimize.ap_"
+        resources.parent.mkdir(parents=True)
+        with zipfile.ZipFile(resources, "w") as archive:
+            for name in ("AndroidManifest.xml", "resources.arsc"):
+                archive.writestr(name, b"fixture")
+
+    def write(self, path, data=None):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(path.name.encode() if data is None else data)
+
+    def generate(self, *names):
+        shutil.rmtree(self.release, ignore_errors=True)
+        self.release.mkdir(parents=True)
+        for name in names:
+            self.write(self.release / name)
+
+    @staticmethod
+    def merged(count):
+        return ["mergeDexRelease/classes.dex", *(f"mergeDexRelease/classes{n}.dex" for n in range(2, count + 1))]
+
+    def test_every_generated_dex_entry_is_found(self):
+        for count in (1, 3, 4, 12):
+            with self.subTest(count=count):
+                self.generate(*self.merged(count))
+                found = references.android(self.root)
+                self.assertEqual({name: sha for name, sha in found.items() if name.endswith(".dex")},
+                                 {Path(name).name: distribution.digest(self.release / name) for name in self.merged(count)})
+                self.assertEqual(len(found), len(distribution.STRINGS) + count + 4)
+
+    def test_a_new_dex_entry_is_proposed_but_never_approved_by_itself(self):
+        pins = self.root / "packaging" / references.ANDROID
+        self.generate(*self.merged(3))
+        approved = references.android(self.root)
+        pins.parent.mkdir()
+        distribution.write_inventory(pins, approved)
+        references.verify(self.root, {references.ANDROID: references.android(self.root)})
+        self.write(self.release / "mergeDexRelease/classes4.dex")
+        grown = {references.ANDROID: references.android(self.root)}
+        with self.assertRaisesRegex(ValueError, r"classes4\.dex\n  expected SHA-256: <absent>"):
+            references.verify(self.root, grown)
+        with patch("builtins.print"):
+            references.propose(self.root, "0" * 40, grown)
+        proposed = distribution.reviewed_hashes(self.root.parent / "proposals" / references.ANDROID)
+        self.assertEqual(proposed.keys() - approved.keys(), {"classes4.dex"})
+        self.assertEqual(distribution.reviewed_hashes(pins), approved)
+
+    def test_a_set_outside_the_apk_numbering_stops_the_review(self):
+        first = "mergeDexRelease/classes.dex"
+        for names in ((), ("mergeDexRelease/classes2.dex",), (first, "mergeDexRelease/classes3.dex"),
+                      (first, "mergeDexRelease/classes1.dex"), (first, "mergeDexRelease/classes02.dex"),
+                      (first, "mergeDexRelease/Classes2.dex"), (first, "mergeDexRelease/library.dex"),
+                      (first, "mergeDexRelease/classes2.dex.tmp"), (first, "mergeDexRelease/0/classes2.dex"),
+                      (first, "anotherTask/classes2.dex"), ("anotherTask/classes.dex",)):
+            self.generate(*names)
+            with self.subTest(names=names), self.assertRaisesRegex(ValueError, "DEX"):
+                references.android(self.root)
+        shutil.rmtree(self.release)
+        with self.assertRaisesRegex(ValueError, "DEX"):
+            references.android(self.root)
+
+    def test_an_empty_or_linked_dex_entry_stops_the_review(self):
+        self.generate(*self.merged(2))
+        second = self.release / "mergeDexRelease/classes2.dex"
+        self.write(second, b"")
+        with self.assertRaisesRegex(ValueError, "DEX"):
+            references.android(self.root)
+        outside = self.root / "outside.dex"
+        self.write(outside)
+        second.unlink()
+        try:
+            second.symlink_to(outside)
+        except OSError:
+            self.skipTest("This account cannot create symbolic links")
+        with self.assertRaisesRegex(ValueError, "DEX"):
+            references.android(self.root)
 
 
 if __name__ == "__main__":

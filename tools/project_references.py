@@ -15,6 +15,24 @@ def jars(root, version):
             for module, name in (("app", "app-desktop"), ("core", "core-jvm"), ("desktopApp", "desktopApp"))}
 
 
+def dex(release):
+    """Every DEX file compiled for the release, under its APK name.
+
+    The set is discovered, never listed here: an application that grows gains
+    entries. Anything outside their numbering stops the review instead of
+    being left out of it.
+    """
+    files = {path.relative_to(release).as_posix(): path for path in release.rglob("*")
+             if path.is_symlink() or not path.is_dir()}
+    names = ["classes.dex", *(f"classes{n}.dex" for n in range(2, len(files) + 1))]
+    if files.keys() != {"mergeDexRelease/" + name for name in names}:
+        raise ValueError(f"Unexpected DEX outputs in {release}: {sorted(files) or 'none'}")
+    for path in files.values():
+        if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Invalid DEX output {path}")
+    return {path.name: digest(path) for path in files.values()}
+
+
 def android(root):
     expected = {}
     for name in STRINGS:
@@ -22,9 +40,7 @@ def android(root):
     # Also compare the generated payload with the outputs of
     # the preceding AGP tasks, before packaging. Revisit paths on AGP upgrades.
     intermediates = root / "androidApp/build" / "intermediates"
-    dex = intermediates / "dex/release/mergeDexRelease"
-    for name in ("classes.dex", "classes2.dex", "classes3.dex"):
-        expected[name] = digest(dex / name)
+    expected.update(dex(intermediates / "dex/release"))
     for folder, name in (("binary_art_profile", "baseline.prof"), ("binary_art_profile_metadata", "baseline.profm")):
         expected["assets/dexopt/" + name] = digest(intermediates / folder / "release/compileReleaseArtProfile" / name)
     resources = intermediates / "optimized_processed_res/release/optimizeReleaseResources/resources-release-optimize.ap_"
