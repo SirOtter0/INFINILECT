@@ -90,7 +90,8 @@ The test server used until now behaves differently in several of these points.
   84.6 MB and three EPUBs were above 32 MiB.
 - Files have no `ETag` and the service publishes no revision that changes with
   them. They are regenerated monthly, according to its documentation.
-- Covers are JPEG, 200 pixels wide (medium) and 66 (small).
+- Covers are JPEG. The service announces widths of 200 pixels (medium) and 66
+  (small), but the file can differ: the medium cover of book 84 is 187 × 288.
 
 ### Rights
 
@@ -243,10 +244,11 @@ class of error, never the query, the book or the content.
    simulated server. They never contact Project Gutenberg, and there must be no
    load tests against it.
 3. Before a release, and only then, run one real check. It makes two requests, or
-   six with a work and its file, and prints no text from the book:
+   six with a work and its file, and prints no text from the book. `lang=` asks for
+   one language:
 
    ```sh
-   ./gradlew :app:gutenbergSearchCheck --args="Frankenstein 84 epub"
+   ./gradlew :app:gutenbergSearchCheck --args="'Pérez Galdós' 84 epub lang=es"
    ```
 
 4. To check EPUB files already on disk, without network:
