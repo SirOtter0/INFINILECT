@@ -56,7 +56,7 @@ The test server used until now behaves differently in several of these points.
 
 | Route | Content |
 | --- | --- |
-| `/opds/` | Links, a templated search and five groups: navigation, recently added, most popular and two seasonal selections that rotate. Each has 15 works. |
+| `/opds/` | Links, a templated search and five groups: navigation, recently added, most popular and two seasonal selections that rotate. The last four have 15 works each. |
 | `/opds/search{?query}` | Results. Also the complete lists behind "most popular" and "recently added" through `sort`. |
 | `/opds/bookshelves` | 12 categories with their reading lists. `?id=` opens one. |
 | `/opds/loccs` | 21 classes of the Library of Congress. `?parent=` goes down a level or, at the end, lists works. |
@@ -283,8 +283,8 @@ decides to do it, after the soft launch, this text can be a start:
 > tracking. Since version [X] it uses your OPDS 2 service to search, explore and
 > read EPUB books.
 >
-> Each request follows an action of the user, one at a time, with one page of
-> results per search. The application sends
+> Each request follows an action of the user. Catalog requests go one at a time,
+> with one page of results per search. The application sends
 > `INFINILECT/<version> (+https://github.com/SirOtter0/INFINILECT/issues)`, respects
 > `429` and `Retry-After` and links to the page of each book. It reads the rights
 > in the RDF record because OPDS 2 does not include them, and offers only books
