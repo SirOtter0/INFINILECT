@@ -813,8 +813,8 @@ independent. Removing the downloaded file does not remove those records.
 
 “Show sources without integrated reading” remains **false by default**, persisted
 with existing preferences. All three Wikisource editions have implemented EPUB
-routes but page capabilities vary. Internet Archive remains visible; Gutenberg
-remains catalog-only/hidden initially. Capability is implementation-based, never
+routes but page capabilities vary. Internet Archive remains visible, and so does
+Project Gutenberg since v0.2.0 development. Capability is implementation-based, never
 source-name exceptions or transient network health. Library and History always
 use the full source registry, even when a discovery provider is hidden.
 
@@ -956,8 +956,8 @@ git diff --check
    El Matadero and existing Archive/imported EPUB/TXT/CBZ/PDF without clearing data.
 5. Deleting a download must preserve Library/status/favorite/tags/History/progress.
    A remote revision must not silently replace an existing retained copy.
-6. Toggle catalog-only visibility during pending requests; Gutenberg stays hidden
-   initially, saved publications remain accessible and late hidden results stay
+6. Toggle catalog-only visibility during pending requests; in v0.1.x Gutenberg stays
+   hidden initially, saved publications remain accessible and late hidden results stay
    retired. Temporary source outages must not change capabilities.
 7. Repeat es/en/ca UI, themes, narrow screens, fonts 150/180%, keyboard/TalkBack.
 

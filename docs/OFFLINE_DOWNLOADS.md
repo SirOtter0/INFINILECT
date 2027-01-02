@@ -1,5 +1,18 @@
 # Offline publication downloads — PR #36
 
+**Project Gutenberg (v0.2.0 development)** uses this manager without changes to its
+storage, quotas, consent or recovery. It offers one EPUB per book, only when the
+official record states that it is in the public domain in the USA, and checks the
+statement inside the file before the copy counts as complete and on every opening.
+[Policy and limits](GUTENBERG.md).
+
+The catalog publishes an approximate size. The dialog shows it with **≈** and the
+manager asks for the space of that estimate before sending any request. When the
+server declares the real size, the space is checked again before writing. A file
+that ends before its declared size, or whose connection breaks, is an incomplete
+download and never a finished one. Files above the 32 MiB of the EPUB reader are
+rejected before the transfer, or as soon as the real size is known.
+
 PR #39 registers the shared Wikisource adapter for **es/en/ca**, with general
 under-demand catalog queries, separate positive source-rights evidence and full
 EPUB validation. It reuses this manager; Archive's policy is unchanged. There is
@@ -148,7 +161,7 @@ Headless shared Compose controls are checked for explicit consent, cancellation,
 Physical Android checklist (realme C55, pending):
 
 1. Install the development APK over the existing app with the same signer. Do not uninstall or clear data. Verify previous Library, favorites, tags, History, progress and translation models.
-2. In a permitted Internet Archive result, add/remove the Library bookmark and confirm no download starts. Open its download arrow, inspect TXT/PDF offers, size and rights, then explicitly consent. A Gutenberg result must not offer acquisition; an imported file must not be duplicated.
+2. In a permitted Internet Archive result, add/remove the Library bookmark and confirm no download starts. Open its download arrow, inspect TXT/PDF offers, size and rights, then explicitly consent. In v0.1.x a Gutenberg result must not offer acquisition; an imported file must not be duplicated.
 3. Monitor Settings → Downloads. Cancel a transfer; check it is not offline-ready. Retry explicitly, switch tabs during transfer, and verify one transfer and stable navigation. Put the app in background: cancellation is expected; returning must not silently retry.
 4. Complete a small authorized TXT/PDF copy. Enable airplane mode with Wi-Fi disabled, force-stop and reopen the app, then open from Downloads or Library. Verify real local reading, History and same-format position after closing/reopening. Turn network back on before requesting another download.
 5. Change Favorite/status/tags and combine Downloaded with existing filters. Delete the retained copy with confirmation: Library/History/progress stay. Remove a different downloaded publication from Library: its copy stays in Downloads and remains readable offline.

@@ -13,7 +13,7 @@ Import files you own or search supported catalogs for legally available publicat
 
 **v0.1.0 is the first public release.** Android requires API 26 (Android 8.0) or later. The portable Windows x64 build has been tested by hand on Windows 11. Ubuntu and Windows Server pass the automated tests and packaging. There is no Linux download yet, and macOS remains unvalidated.
 
-**[v0.1.1 is in preparation](docs/releases/V0_1_1_RELEASE_NOTES.md).** It updates license notices and includes the Desktop shutdown fix. The unsigned Android build and the Linux test archive are for review only.
+**[v0.1.1 is in preparation](docs/releases/V0_1_1_RELEASE_NOTES.md).** It updates license notices and includes the Desktop shutdown fix. The unsigned Android build and the Linux test archive are for review only. Later changes, such as reading Project Gutenberg books, belong to v0.2.0, which is in development. [Versions](docs/releases/VERSIONING.md)
 
 ## Read and organize
 
@@ -57,7 +57,7 @@ These images are rendered from the application interface with original artwork a
 | Local files | Import TXT, EPUB, CBZ and PDF within the reader limits. |
 | Internet Archive | Search the supported CC0 subset. Open or retain eligible TXT and PDF resources. |
 | Wikisource | Search Spanish, Catalan and English editions. EPUB reading and downloads depend on rights and export verification. An Android discovery issue can require retrying. [Issue #40](https://github.com/SirOtter0/INFINILECT/issues/40) |
-| Project Gutenberg | Experimental catalog search and metadata-only library entries. Enable catalog-only sources in Settings to see it. |
+| Project Gutenberg | In v0.1.0, experimental catalog search and metadata-only library entries. In development for v0.2.0: search, explore, read and download EPUB books in the public domain in the USA. They may still be protected in other countries. [Details](docs/GUTENBERG.md) |
 
 INFINILECT stores your local library on your device and does not host a publication catalog. Content providers receive the requests needed for online searches and acquisitions. Check the rights applicable to each work and your location before acquiring or redistributing it. [Source policies](docs/SOURCES.md) · [Offline copies](docs/OFFLINE_DOWNLOADS.md)
 

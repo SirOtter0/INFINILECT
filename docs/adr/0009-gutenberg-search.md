@@ -1,6 +1,6 @@
 # ADR 0009: Explicit Gutenberg OPDS search on desktop
 
-Date: 2026-10-02 · Status: Accepted for the search slice
+Date: 2026-10-02 · Status: superseded by [ADR 0018](0018-gutenberg-catalog-acquisition.md) and [ADR 0026](0026-gutenberg-opds2-reading.md)
 
 ## Context
 

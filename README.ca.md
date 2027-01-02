@@ -13,7 +13,7 @@ Importa fitxers propis o cerca publicacions disponibles legalment als catàlegs 
 
 **v0.1.0 és la primera versió pública.** Android requereix l'API 26 (Android 8.0) o posterior. La distribució portable per a Windows x64 s'ha provat a mà a Windows 11. Ubuntu i Windows Server superen les proves i l'empaquetament automatitzats. Encara no hi ha descàrrega per a Linux i macOS està pendent de validació.
 
-**[La versió 0.1.1 està en preparació](docs/releases/V0_1_1_RELEASE_NOTES.md).** Actualitza els avisos de llicència i inclou la correcció del tancament de Desktop. L’APK sense signar i l’arxiu de prova de Linux són només per a revisió.
+**[La versió 0.1.1 està en preparació](docs/releases/V0_1_1_RELEASE_NOTES.md).** Actualitza els avisos de llicència i inclou la correcció del tancament de Desktop. L’APK sense signar i l’arxiu de prova de Linux són només per a revisió. Els canvis posteriors, com la lectura de llibres de Project Gutenberg, pertanyen a la versió 0.2.0, que està en desenvolupament. [Versions](docs/releases/VERSIONING.md)
 
 ## Lectura i organització
 
@@ -57,7 +57,7 @@ Aquestes imatges es generen a partir de la interfície de l'aplicació, amb il·
 | Fitxers locals | Importació de TXT, EPUB, CBZ i PDF dins dels límits del lector. |
 | Internet Archive | Cerca en el subconjunt CC0 admès i obertura o baixada dels recursos TXT i PDF elegibles. |
 | Viquitexts | Cerca en català, castellà i anglès. La lectura i la baixada d'EPUB depenen de verificar-ne els drets i l'exportació. A Android pot caldre repetir la cerca. [Incidència #40](https://github.com/SirOtter0/INFINILECT/issues/40) |
-| Project Gutenberg | Cerca experimental i desament de metadades a la biblioteca. Activa les fonts sense lectura integrada a Configuració. |
+| Project Gutenberg | A la versió 0.1.0, cerca experimental i desament de metadades a la biblioteca. En desenvolupament per a la 0.2.0: cercar, explorar, llegir i baixar llibres EPUB de domini públic als Estats Units. Poden continuar protegits en altres països. [Detalls](docs/GUTENBERG.md) |
 
 INFINILECT desa la biblioteca al dispositiu i no allotja un catàleg de publicacions. Els proveïdors reben les sol·licituds de cerca i adquisició en línia. Comprova els drets de cada obra i del teu territori abans d'adquirir-la o redistribuir-la. [Polítiques de les fonts](docs/SOURCES.md) · [Còpies sense connexió](docs/OFFLINE_DOWNLOADS.md)
 

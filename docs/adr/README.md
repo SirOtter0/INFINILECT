@@ -37,3 +37,4 @@ Amend superseded decisions with a new ADR explaining the concrete need and trade
 - [0023: Bounded source-independent page reader](0023-bounded-page-reader.md)
 - [0024: Owned bounded local PDF reading](0024-owned-bounded-local-pdf.md)
 - [0025: Desktop PDF engine in a separate process](0025-isolated-desktop-pdf-process.md)
+- [0026: Read Project Gutenberg through its production OPDS 2 service](0026-gutenberg-opds2-reading.md)

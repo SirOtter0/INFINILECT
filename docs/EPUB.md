@@ -254,7 +254,8 @@ Prepared data is rebuildable session infrastructure, **not ResourceCache or
 Downloads**. Deleting cache/preparation data cannot delete Library, History or
 ReadingProgress. IA remains public-CC0, fresh-metadata authorized and
 `revision=null`, with the same redirect/MIME/size rules and reusable-cache bypass.
-Gutenberg remains experimental catalog-only; no OPDS2 link authorizes acquisition.
+Project Gutenberg EPUB files go through this preparer since v0.2.0 development, followed by
+the check of the [statement inside the book](GUTENBERG.md#rights-and-availability).
 No real source request is needed by this synthetic fixture suite.
 
 ## Platform/API evidence and future work

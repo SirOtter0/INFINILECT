@@ -28,8 +28,8 @@ Only IDs are used to reopen saved entries. Stored resources are deliberately
 absent. A current source must return valid fresh publication details before normal
 acquisition. Internet Archive still requires public CC0 metadata and revalidation,
 item-scoped redirects, size/MIME/EOF checks and revision=null cache bypass.
-Gutenberg is an experimental metadata-only catalog; saved opens are unavailable
-and keep user state. See [policy](GUTENBERG.md). Unavailable publications produce safe errors while
+Project Gutenberg checks the rights of the book again before each online opening. See
+[policy](GUTENBERG.md). Unavailable publications produce safe errors while
 retaining the user's entry; an unknown/unsupported source does not trigger HTTP.
 
 ApplicationSession owns small Search/Library/History navigation and temporary
@@ -54,9 +54,8 @@ not touch library, progress or cache. Library removal likewise affects only libr
 ## Catalog Library actions (PR #9)
 
 Search results now offer Add to Library / Remove from Library without opening the
-publication. Every currently displayed source can save metadata, including
-Gutenberg results; saving does not imply that a reader/acquisition is
-supported. Unsupported saved opens keep the entry and show the existing safe error.
+publication. Every currently displayed source can save metadata; saving does not
+imply that a reader/acquisition is supported. Unsupported saved opens keep the entry and show the existing safe error.
 The reader retains its secondary Library action.
 
 CollectionsController owns one bounded list/membership snapshot (at most the
@@ -293,8 +292,7 @@ J. Completely terminate/relaunch once more: no Library/History/progress storage
 errors appear.
 
 Internet Archive remains public CC0-only and revision=null; Library membership
-never skips its fresh metadata/acquisition boundary. Gutenberg is an experimental metadata-only catalog; saved opens are unavailable
-and keep user state. See [policy](GUTENBERG.md).
+never skips its fresh metadata/acquisition boundary.
 No persisted record or publication content is logged during this test.
 
 ## Application presentation

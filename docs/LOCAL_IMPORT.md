@@ -143,8 +143,7 @@ The finite budget can become full; failure is explicit, with no automatic evicti
 of user-owned content. Import selection offers one file at a time.
 
 Everything stays local. No import/progress data is sent to a source or telemetry.
-Gutenberg remains catalog-only; Internet Archive acquisition, authorization and
-null-revision behavior are unchanged. Local snapshots authorize neither remote
+Internet Archive acquisition, authorization and null-revision behavior are unchanged. Local snapshots authorize neither remote
 bytes nor arbitrary external paths.
 
 Automated evidence and pending Android/Desktop acceptance gates are in

@@ -1,4 +1,8 @@
-# Building and reviewing 0.1.1
+# Building and reviewing a version
+
+The commands read the version from the commit being built. This branch develops
+0.2.0. To rebuild the 0.1.1 candidates, use their approved commit and the guide in it
+([versions](VERSIONING.md)).
 
 ## Build from the distributed sources
 
@@ -15,7 +19,7 @@ record. A checksum downloaded alongside the files alone cannot authenticate them
 
 | File | Purpose |
 | --- | --- |
-| `INFINILECT-0.1.1-<APPROVED_SHA>.tar.gz` | Application, tools, Gradle wrapper, pins and licenses |
+| `INFINILECT-<VERSION>-<APPROVED_SHA>.tar.gz` | Application, tools, Gradle wrapper, pins and licenses |
 | `source-details.zip` | Raw commit, recursive tree listing, vendor SBOMs, source inputs and OkHttp material |
 | `SOURCES.md` | Mapping of binaries to source revisions |
 | `OpenJDK21U-jdk-sources_21.0.13.1_2.tar.gz` and `temurin-build-8d9fd6fa96e5.tar.gz` | Shared Desktop sources and build scripts |
@@ -29,7 +33,7 @@ the commit in both Desktop and Android. A new local commit would change
 that identity. These commands require no GitHub checkout or author credentials.
 
 Set absolute paths in ASSETS (downloads) and RESTORE (unused directory)
-and supply SOURCES_SHA256 from the independent record. Use forward slashes
+and supply VERSION and SOURCES_SHA256 from the independent record. Use forward slashes
 and drive letters on Windows. Run the following in Bash with Git, GNU
 coreutils, tar and Python 3.12+ on PATH. Work in a clean shell without Git
 overrides or custom filters. Stop on any failure.
@@ -39,10 +43,11 @@ set -euo pipefail
 cd "${ASSETS:?}"
 [[ ${APPROVED_SHA:?} =~ ^[0-9a-f]{40}$ ]]
 [[ ${SOURCES_SHA256:?} =~ ^[0-9a-f]{64}$ ]]
+[[ ${VERSION:?} =~ ^[0-9A-Za-z.-]+$ ]]
 printf '%s  SHA256SUMS-sources.txt\n' "$SOURCES_SHA256" | sha256sum --check
 sha256sum --strict --check SHA256SUMS-sources.txt
 mkdir "${RESTORE:?}"
-tar -xzf "INFINILECT-0.1.1-$APPROVED_SHA.tar.gz" -C "$RESTORE"
+tar -xzf "INFINILECT-$VERSION-$APPROVED_SHA.tar.gz" -C "$RESTORE"
 python3 -m zipfile -e source-details.zip "$RESTORE/details"
 cd "$RESTORE/INFINILECT-$APPROVED_SHA"
 git init --quiet --template= --object-format=sha1
@@ -61,7 +66,7 @@ git fsck --full
 test -z "$(git status --porcelain)"
 ~~~
 
-The two executable paths above are the complete 0.1.1 set. Git applies
+The two executable paths above are the complete set. Git applies
 .gitattributes to gradlew.bat. A tree mismatch, even just a file mode,
 requires investigation. The shallow boundary records that the parent
 history is absent. Leave the vendor archives outside this checkout.
@@ -136,9 +141,11 @@ case "$(uname -s)" in
   Linux) archive=linux-x86_64.tar.gz ;;
   *) archive=windows-x64.zip ;;
 esac
-(cd desktopApp/build/distributions && sha256sum --check "INFINILECT-0.1.1-$archive.sha256")
-(cd androidApp/build/distributions && sha256sum --check INFINILECT-0.1.1-code3-UNSIGNED.apk.sha256)
-python3 -B tools/package_desktop.py --verify "desktopApp/build/distributions/INFINILECT-0.1.1-$archive"
+version=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' tools/distribution.py)
+code=$(sed -n 's/^CODE = \([0-9]*\)$/\1/p' tools/distribution.py)
+(cd desktopApp/build/distributions && sha256sum --check "INFINILECT-$version-$archive.sha256")
+(cd androidApp/build/distributions && sha256sum --check "INFINILECT-$version-code$code-UNSIGNED.apk.sha256")
+python3 -B tools/package_desktop.py --verify "desktopApp/build/distributions/INFINILECT-$version-$archive"
 ~~~
 
 Keep each archive, its .sha256 and its .files.sha256 inventory together.
@@ -189,6 +196,12 @@ ART profiles, prepared Compose strings, manifest and resource table.
 [The collector](../../tools/project_references.py) reads compiler and AGP
 outputs directly. A missing compiler file or changed output layout requires
 investigation of the build tasks and the collector first.
+
+The DEX entries are not a fixed list. The collector takes every file that AGP
+leaves in `dex/release` and requires exactly the set that Android loads:
+`classes.dex`, `classes2.dex` and so on, without gaps, empty files, links or
+anything else. If the application grows and adds an entry, the proposal
+includes it and the verification fails until somebody approves it.
 
 1. Review the intended code diff and pin the full development commit.
    Use the common environment above on two independent clean workers,

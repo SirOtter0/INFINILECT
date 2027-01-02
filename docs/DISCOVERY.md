@@ -36,11 +36,29 @@ acquisition permission, dependency, application ID or signing change.
 | Source | Search / browse | Categories | Language | Pagination | Artwork | Acquisition | Rights / limitations |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Internet Archive | Existing advanced-search API; unified literal title/author/keyword search; exact subject browse | Supplied `subject`; seven documented subjects with exact aliases/segments | Supplied tags, locally filtered | Source-owned token, 10/page | Catalog covers not exposed by this verified adapter; typographic fallback | Existing refreshed public CC0 TEXT subset; PDF delivery metadata exists but this app option does not enable PDF reading; EPUB/CBZ acquisition remains disabled | Search remains its narrow CC0/texts subset. Item/file restrictions, current license and delivery validation remain authoritative; CC0 search indexing is not worldwide eligibility |
-| Project Gutenberg | Experimental development OPDS2 search; general keyword discovery, no verified genre browse route | Optional OPDS subject names; the live classics page did not supply subjects | Supplied tags, locally filtered | Advertised validated `next`, 25/page | Advertised medium/small JPEG thumbnail only on exact per-book Gutenberg routes; optional/fallback | **Catalog only**, resources empty. No EPUB/TEXT download or legacy RDF/mirror fallback | Preserve dedicated rights when supplied; absent means unknown. USA rights prose and metadata CC0 do not establish worldwide book rights |
+| Project Gutenberg | Production OPDS 2 service since v0.2.0 development; search by title, author or keyword, published lists; no genre route of this application | OPDS subject names, only in the details: lists do not carry them | Applied by the service; the published language is only the first of each book | Advertised validated `next`, 25/page | Advertised medium/small JPEG thumbnail only on exact per-book Gutenberg routes; optional/fallback | EPUB ≤32 MiB, only when the official record states public domain in the USA | OPDS 2 has no rights. The record and the notice inside the book are statements for the USA, never for other countries. [Policy](GUTENBERG.md) |
 | Imported files | Existing private title/author lookup; `*` lists imports | Not present in saved metadata; never guess from title | Available saved language metadata | UI slices 25 matches/page; existing source is bounded | Existing real EPUB/CBZ thumbnails; PDF/TEXT fallback | Existing owned local resources, unchanged | No network; publication-specific library/history/progress retained |
 | Original debug EPUB/comic demos | Explicit developer-only fixtures; hidden from normal discovery | None | Only supplied data | Small original fixture sets | Existing/fallback | Existing development route only | Excluded from the normal source selector, unified queries and Home discovery |
 | OAPEN | Diagnostic REST/OAI-PMH access experiments only | Not an app source | Not an app source | Not an app source | None implemented | No `OapenSource` | Prior REST403 and alternate metadata are separate from verified delivery |
 | Standard Ebooks | Planned, no implemented source | — | — | — | — | No integration | No guessed endpoint or new provider |
+
+## Catalog lists and availability (v0.2.0 development)
+
+A `DiscoverySource` can publish a tree of lists. Search offers **Explore** for each enabled
+catalog that does, before anything is typed. A list replaces the search, **Back** and the
+system gesture go up one level, and lists already seen in the last five minutes are
+not requested again. Typing leaves the lists. A `CatalogSection` holds an opaque key,
+valid only inside its source, and the name published by the provider. Only the kinds
+known to the application have a translated name.
+
+`marksAvailability` means that the entries already say which works have no file to read.
+The **Readable / All** filter then hides them, without new requests when it changes. It
+was specific to Wikisource, which keeps its own verification. When every result is
+hidden, the screen says so and offers **All**.
+
+`typingPauseMillis` adds quiet time before a search that is still being typed. Pressing
+Search never waits. `languageFiltered` tells that the service applied the language itself,
+so that a second local filter does not remove books with several languages.
 
 ## Ownership and navigation
 
@@ -83,7 +101,8 @@ notice and keyboard/Back dismissal. Catalog-only library entries remain metadata
 Local greeting, Continue reading, Recently added and import/empty states remain
 available offline. Online Home discovery is off until explicitly enabled in Home
 or Settings. Once enabled it requests one general page per implemented remote
-catalog and two exact Archive subject pages; it never preloads publication bytes
+catalog and two exact Archive subject pages. For Project Gutenberg that page is its
+start page, which the source reuses for one hour; it never preloads publication bytes
 or traverses pagination in the background. Empty genre rows are omitted; View all
 opens the actual subject query. Failures/retry do not block local Home.
 
@@ -188,7 +207,7 @@ Android acceptance remains pending:
 3. Browse a declared subject and Home View all; enable Home discovery, select interests,
    opt out/reset them, and verify no fake or empty recommendation rows.
 4. Inspect result attribution, optional covers, synopsis, languages, categories and
-   rights uncertainty; Gutenberg must remain catalog-only. Details/Library actions
+   rights uncertainty. Gutenberg was catalog-only in this version. Details/Library actions
    must not reset reading progress or duplicate identity. Confirm removal scope.
 5. Open a compatible Archive item through fresh validation and a local EPUB/CBZ/PDF/TEXT;
    return to the retained Home/Search state and reopen at the saved position.
@@ -274,7 +293,7 @@ Focused physical re-acceptance:
 5. Confirm demos are absent, × clears without resetting filters, filters/help
    remain accessible at large text sizes, and Enter/Back/Escape work.
 6. Recheck existing profile/Library/History and saved local EPUB/CBZ/PDF/TEXT
-   positions, plus unchanged acquisition validation and Gutenberg catalog-only behavior.
+   positions, plus unchanged acquisition validation.
 
 
 Host performance evidence (Linux amd64, JDK21.0.12.1): the exact former
@@ -312,6 +331,6 @@ Archive succeeds. This is user-reported evidence, not a confirmed network cause.
 Search now preserves safe typed Gutenberg failure messages and Retry, including
 TLS/connection/timeouts/HTTP/format/JSON/OPDS/search-link distinctions. Debug
 `INFINILECTGutenberg` logs sanitized request and parsing stages without queries,
-bodies, profile or reading data. See [GUTENBERG.md](GUTENBERG.md#pr-29-android-failure-diagnosis)
+bodies, profile or reading data. See the [notes of that version](https://github.com/SirOtter0/INFINILECT/blob/0adc5f0b515ba7669a83cffae80563155b5d6a69/docs/GUTENBERG.md#pr-29-android-failure-diagnosis)
 for platform differences, unchanged security boundaries and package-filtered
 Logcat instructions. Host checks do not establish physical Android compatibility.

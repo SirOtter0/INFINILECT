@@ -117,9 +117,9 @@ Manual Android re-acceptance:
 
 ## Acquisition status and a reproducible development route
 
-Gutenberg remains experimental OPDS2 **catalog-only**: no OPDS0.9/RDF/mirror/guessed
-URL acquisition. Internet Archive still exposes its existing public-CC0 TEXT/PDF
-metadata subset; **production EPUB acquisition is not enabled**. No rights,
+Project Gutenberg offers production EPUB files since v0.2.0 development
+([policy](GUTENBERG.md)). Internet Archive still exposes its existing public-CC0 TEXT/PDF
+metadata subset; **its EPUB acquisition is not enabled**. No rights,
 fresh-metadata, redirect, MIME/size or null-revision policy changes.
 
 One bounded official MDAPI request on 2026-10-04 at 21:27:07 UTC checked the existing

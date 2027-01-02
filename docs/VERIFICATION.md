@@ -1364,7 +1364,7 @@ v2; certificate SHA256
 `547ad50541c240ad2327e8018619145a6b9d2d8a3954833ca81d46a19f9c8193`,
 compared directly with the retained PR10 APK: **same certificate/package**.
 No claim of actual install/update or graphical execution. No physical Android or
-Desktop UI testing by Codex; [human catalog A–N plan](GUTENBERG.md#human-android-catalog-smoke-plan-not-performed-by-codex).
+Desktop UI testing by Codex; [human catalog A–N plan](https://github.com/SirOtter0/INFINILECT/blob/0adc5f0b515ba7669a83cffae80563155b5d6a69/docs/GUTENBERG.md#human-android-catalog-smoke-plan-not-performed-by-codex).
 Keep PR11 Draft pending human Android review. No merge.
 
 ## Final adversarial checks
@@ -1677,7 +1677,7 @@ Android or visual Desktop test performed**. User separately reports PR #10 large
 TEXT Android opens, bidirectional scrolling, Back/reopen/process-restart progress,
 and brief extreme-scroll loading that promptly resolves. This is human-reported
 physical evidence, not Codex execution and not Gutenberg device verification.
-[Exact pending A–T plan](GUTENBERG.md#verification-and-physical-android-at-plan).
+[Exact pending A–T plan](https://github.com/SirOtter0/INFINILECT/commits/0adc5f0b515ba7669a83cffae80563155b5d6a69/docs/GUTENBERG.md).
 
 Diff whitespace, local Markdown links, SPDX, dependency inventory, runtime-artifact/
 secret inspection and protected-path diff review passed. Core, reader/progress,

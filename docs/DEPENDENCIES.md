@@ -2,6 +2,11 @@
 
 For 0.1.1 use the [distribution review](releases/V0_1_1_DISTRIBUTION.md) and its [Android](../packaging/android-runtime.tsv) and [Desktop](../packaging/desktop-runtime.tsv) inventories. The sections below document earlier snapshots and decisions.
 
+Reading Project Gutenberg in 0.2.0 development (PR #52) adds, removes and updates no
+dependency. Its OPDS 2 parser uses the existing kotlinx.serialization-json and its
+record parser uses the SAX provider of each platform. No code from the provider was
+copied. The inventories above stay valid.
+
 ## PR #20 PDF declaration
 
 The only new direct application dependency is Desktop-only

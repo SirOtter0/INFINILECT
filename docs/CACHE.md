@@ -36,9 +36,9 @@ gets fresh metadata and uses the existing validated acquisition/redirect path;
 no reusable IA entry is populated. No hash is promoted to a source revision and no
 fabricated validator is introduced. The actual TEXT UI uses this loader on Desktop
 and Android, but successful persistent-hit evidence uses offline stable-revision
-fixtures, not a claim about current IA resources. Gutenberg is now experimental catalog-only and populates no byte-cache entries;
-its publications have no acquisition resources; optional delivery metadata never
-becomes a cache key or byte authority.
+fixtures, not a claim about current IA resources. Project Gutenberg publishes no revision
+that changes with its files, so its EPUB resources have a null revision too and never
+enter this cache. The published length is approximate and is not used as one.
 
 ## Streaming and atomic publication
 

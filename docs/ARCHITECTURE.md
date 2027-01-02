@@ -51,8 +51,8 @@ ReadingSession, SearchController, opener, TextDocument and TextReader.
 URI/Base64 validation, metadata/OPDS mapping, Ktor engine-independent transport
 and acquisition rules. These APIs are supported at minSdk 26. This is not a claim
 that JVM source code works on iOS. `desktopMain` supplies Ktor Java;
-`androidMain` supplies Ktor Android (HttpURLConnection). Gutenberg now shares
-strict OPDS2 JSON parsing/policy, with no platform XML adapter or legacy fallback.
+`androidMain` supplies Ktor Android (HttpURLConnection). Gutenberg shares strict OPDS 2
+parsing, rights policy and transport on both, with no platform adapter.
 OAPEN diagnostics and live CLI checks remain Desktop-only.
 
 `desktopApp` owns Window/application/OS runtime. `androidApp` owns MainActivity,
@@ -65,9 +65,8 @@ application-context sources in a ViewModel across configuration changes; final
 ViewModel clearing and Desktop window disposal close sources. Neither the Activity
 nor its picker/composition is retained by the session.
 
-The same UI defaults to public-CC0 Internet Archive TEXT reading and offers
-Gutenberg as an explicitly selected experimental catalog-only source. No simultaneous search or
-registry. The application injects a disk-caching ResourceLoader before
+The same UI started with public-CC0 Internet Archive TEXT reading and a Gutenberg
+catalog preview. No simultaneous search or registry. The application injects a disk-caching ResourceLoader before
 DirectResourceLoader; neutral format selection remains unchanged. No download store.
 Core contracts and Archive access/redirect/revision limits
 are unchanged. See [ADR 0013](adr/0013-first-android-application.md).
@@ -195,7 +194,7 @@ progress stays v1; EPUB adds v2/tag2 without SQL changes. [Reader subset/researc
 limits/manual route](EPUB_READER.md), [foundation](EPUB.md),
 [ADR 0021](adr/0021-semantic-epub-reader.md).
 
-Production IA EPUB and Gutenberg acquisition remain disabled. Android debug and
+Production IA EPUB acquisition remains disabled. Android debug and
 explicitly opted-in Desktop expose an original development EPUB source exercising
 the actual ResourceLoader/preparation/rendering/persistent-state pipeline. This is
 not a source registry or production catalog. Desktop's bundled runtime explicitly
@@ -212,11 +211,10 @@ replaces the displayed page, keeping memory bounded; a failed next-page request
 keeps the previous results and token for an explicit retry. Cancellation propagates
 and restores the previous/idle state. No cache, retry loop or prefetcher is involved.
 
-GutenbergSource is an experimental trusted adapter outside core. OPDS2 search and
-fresh details use bounded JSON; `loadResource` explicitly rejects unsupported
-acquisition. The old XML feed and RDF download proposal are removed, not a fallback.
-[Sources](SOURCES.md), [corrected ADR0018](adr/0018-gutenberg-catalog-acquisition.md).
-Historical ADR0009 describes the original search-only XML slice, not current policy.
+GutenbergSource is a trusted adapter outside core. It uses the production OPDS 2
+service for search, lists, details and EPUB transfers. The old XML feed is not a
+fallback. [Policy](GUTENBERG.md), [ADR 0026](adr/0026-gutenberg-opds2-reading.md).
+ADR 0009 and ADR 0018 describe earlier stages.
 
 ## First end-to-end TEXT reading slice
 
@@ -227,8 +225,8 @@ explicit Open text → OpenPublicationController → PublicationSource.getPublic
 → ResourceContent → bounded strict UTF-8 loading → TextDocument → TextReader
 ```
 
-Internet Archive enables Open text through the neutral reader path; Gutenberg is
-catalog-only and has no reader/source-specific UI branch.
+Internet Archive enables Open text through the neutral reader path. No source has a
+specific branch in the reader interface.
 The opener verifies detail identity and selects the first advertised TEXT resource
 with the existing source-neutral helper. No PDF/EPUB fallback. Acquisition still
 refreshes permissions/location metadata within InternetArchiveSource; its public
@@ -378,19 +376,19 @@ Clearing history/removing library affects only its own table. Details, bounds,
 migration and failure policy in [LIBRARY_HISTORY](LIBRARY_HISTORY.md) and
 [ADR 0016](adr/0016-local-library-history.md).
 
-## Experimental Gutenberg catalog boundary
+## Project Gutenberg boundary
 
-`GutenbergCatalog` owns observed OPDS2 discovery/search/details. The shared JSON
-parser validates bounded current metadata and stable numeric ID/self links.
-All Gutenberg Publications have empty resources: delivery URLs and optional
-size/length extensions are inert, excluded from catalog authority; `loadResource`
-is explicitly unsupported. First Search discovers root once
-per source lifetime, then requests one page; subsequent pages are user-triggered.
-The development service is labelled experimental and IA is the initial source.
-No legacy XML, RDF, file-download or mirror fallback remains. Core/reader/progress/
-cache/collections APIs and source security are unchanged. Existing Gutenberg user
-metadata/progress are kept, but unsupported opens create no successful History.
-[Policy/evidence](GUTENBERG.md), [ADR0018](adr/0018-gutenberg-catalog-acquisition.md).
+`GutenbergSource` implements the shared contracts of a catalog that can be searched,
+explored, described, read and downloaded. Everything specific to the provider stays in
+its package: `GutenbergUrls` writes and compares addresses, `GutenbergOpds2Parser` reads
+bounded OPDS 2, `GutenbergRights` reads the official record of one book and
+`GutenbergEpubPolicy` checks the prepared EPUB. `CreateSources` connects that last check
+to the shared preparer, where Wikisource already had its own.
+
+The common code only knows lists (`CatalogSection`), availability marks, the state of a
+file and the state of its rights. `core`, the reader, progress, cache and collections do
+not change, and there is no migration. Entries saved with the earlier preview keep their
+identity. [Policy and behavior](GUTENBERG.md), [ADR 0026](adr/0026-gutenberg-opds2-reading.md).
 
 ## Session EPUB presentation and media (Draft PR #16)
 

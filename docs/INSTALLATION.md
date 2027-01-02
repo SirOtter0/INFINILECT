@@ -2,7 +2,9 @@
 
 Start at [GitHub Releases](https://github.com/SirOtter0/INFINILECT/releases). Use the assets attached to a published release and the checksum list from that same release. v0.1.0 provides `INFINILECT-0.1.0-android.apk` and `INFINILECT-0.1.0-windows-x64.zip`, with their checksums in `SHA256SUMS.txt`.
 
-**0.1.1 is a [maintenance candidate](releases/V0_1_1_RELEASE_NOTES.md).** It has no published downloads. Only use the build instructions below to reproduce and review it.
+**0.1.1 is a [maintenance candidate](releases/V0_1_1_RELEASE_NOTES.md).** It has no published downloads. To reproduce and review it, use its approved commit and the instructions in it.
+
+**0.2.0 is in development in this branch.** Its files are called `0.2.0-SNAPSHOT`, are only for review and never replace the 0.1.1 candidates. The sections about 0.1.1 below also apply to them, except for the name and the Android code, which is 10. [Versions](releases/VERSIONING.md)
 
 | Platform | Requirements and availability |
 | --- | --- |

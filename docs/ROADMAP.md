@@ -2,6 +2,15 @@
 
 These entries record earlier development milestones. See the [public roadmap](../ROADMAP.md) for current priorities and proposed work.
 
+## Project Gutenberg through its official service — PR #52
+
+The catalog preview of PR #11 becomes a reading source for v0.2.0. The production
+OPDS 2 service provides search, lists, covers, details and EPUB files. The existing
+reader, library and download manager do the rest. Each book needs its own statement
+of public domain in the USA, which is checked in the official record and inside the
+file. Physical acceptance on Android, Windows and Linux is pending.
+[Behavior and policy](GUTENBERG.md), [ADR 0026](adr/0026-gutenberg-opds2-reading.md).
+
 ## Durable local-file workflow — Draft PR #19
 
 Android SAF/Desktop native selection → bounded validated owned copy → local source

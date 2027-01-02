@@ -3,8 +3,7 @@
 PR #17 introduced the bounded comic/page foundation on Android and Desktop.
 CBZ import was added in PR #18; optional spreads are described under PR #23 below.
 This remains a controlled development slice, not manga-site or Mihon compatibility.
-No production source policy changes. Gutenberg stays experimental OPDS2 catalog-only;
-Archive stays public CC0 TEXT with fresh authorization and revision=null.
+No production source policy changes. Archive stays public CC0 TEXT with fresh authorization and revision=null.
 
 ## Owned boundaries
 

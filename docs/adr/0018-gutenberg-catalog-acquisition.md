@@ -1,6 +1,6 @@
 # ADR 0018: Experimental Gutenberg OPDS2 catalog; acquisition deferred
 
-Status: Proposed in open PR #11, corrected before merge on 2026-10-04.
+Status: superseded by [ADR 0026](0026-gutenberg-opds2-reading.md). Merged with PR #11 on 2026-10-04.
 Supersedes only the unmerged PR11 RDF acquisition proposal, not historical ADRs.
 
 ## Context and evidence provenance

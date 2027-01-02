@@ -2,14 +2,16 @@
 
 Current retained-download behavior (PR #36): the existing strict explicit-CC0
 Internet Archive adapter supports TXT and PDF retained copies, independently of
-Library membership. Gutenberg remains catalogue-only; imports are not duplicated.
+Library membership. Project Gutenberg supports EPUB copies in v0.2.0 development
+([rights, limits and behavior](GUTENBERG.md)). Imports are not duplicated.
 PR #39 adds a shared **Wikisource es/en/ca** adapter with general under-demand
 search/pagination and a real EPUB acquisition/retained-reading route. Individual
 pages have separate content classification, rights evidence and technical EPUB
 state. An unknown page is not automatically a complete book or a downloadable
 resource. No title/revision allowlist is used. [API, rights, verified samples and
 limits](WIKISOURCE.md). The existing capability-based visibility preference stays
-off by default; catalog-only providers are hidden without hiding saved books.
+off by default; catalog-only providers are hidden without hiding saved books. No
+current production source is catalog-only.
 The initial acquisition experiments below are historical and do not describe the
 new download manager. See [offline acquisition/storage/lifecycle policy](OFFLINE_DOWNLOADS.md).
 
@@ -31,44 +33,28 @@ The majority of the mixed audit cohort remains blocked for documented auxiliary
 or insufficient-evidence reasons. Other providers and visibility behavior are
 unchanged.
 
-## Project Gutenberg — experimental OPDS2 catalog
+## Project Gutenberg
 
-The exact endpoint supplied in Gutenberg's email is
-`https://opds-test.pglaf.org/opds/`. The reply explicitly discourages unmaintained
-OPDS0.9; it did not answer individual acquisition. [Categorized official/email/live
-basis, limits and manual plan](GUTENBERG.md), [ADR0018](adr/0018-gutenberg-catalog-acquisition.md).
+`GutenbergSource` uses the provider's production OPDS 2 service,
+`https://www.gutenberg.org/opds/`, opened for general use on 29 December 2026. It
+searches, lists, shows covers and details, and transfers the EPUB of one book when
+someone reads or downloads it. [Behavior, limits, rights policy and maintenance](GUTENBERG.md),
+[ADR 0026](adr/0026-gutenberg-opds2-reading.md).
 
-`GutenbergSource` uses shared bounded JSON parsing and Ktor outside core. The first
-explicit search verifies the root self/search template, then requests one page;
-next requires a user action. No legacy `/ebooks/search.opds/`, RDF, guessed download,
-HTML scraping, retries, images or aggregator fallback. No requests at construction.
-
-| Observed development interface | Use |
+| Route | Use |
 | --- | --- |
-| `/opds/`, OPDS2 self/start/search template | One bounded in-session discovery on first explicit Search |
-| `/opds/search{?query,title,author}` | Only encoded query; one result page≤25 |
-| `next`, `/opds/search?limit=25&query=...&page=...` | Opaque validated token; explicit next action, page≤1000 |
-| `self`, `/opds/publications?id=<ebook number>` | Fresh detail metadata; matching ID/self required |
-| `http://opds-spec.org/acquisition/open-access`, delivery MIME/href | Inert bounded metadata; no PublicationResource or byte acquisition |
+| `/opds/` | Start page with the search template and the lists. Kept in memory for one hour |
+| `/opds/search`, `/opds/bookshelves`, `/opds/loccs` | One page of up to 25 works, or a list of lists |
+| `/opds/publications?id=<number>` | Details of one book |
+| `/cache/epub/<number>/pg<number>.rdf` | Official record, the only one with the rights of each book |
+| `/cache/epub/<number>/pg<number>-images-3.epub` | The file published by OPDS 2 |
+| `/cache/epub/<number>/pg<number>.cover.{medium,small}.jpg` | Cover, only if OPDS 2 publishes it |
 
-HTTP root/search currently use application/json while link types advertise
-application/opds+json; details use application/opds-publication+json. Strict JSON
-and UTF-8, 1MiB actual payload, preflight depth32/duplicate keys, ≤20,000 nodes,
-bounded arrays/strings and exact HTTPS development routes. Redirects disabled;
-serialization/cancellation off UI. Connect5s/request15s; UA/contact unchanged.
-
-Identity remains `PublicationId(SourceId("gutenberg"), positive canonical ebook
-number)`; canonical www/ebooks URL is informational. Title/authors/languages map
-safely; absent dedicated rights remain absent. USA-rights prose/metadata CC0 never
-becomes a worldwide book license. Gutenberg resources are empty; optional delivery
-extensions are never byte authority. Readium defines optional `size`, not required
-`length`; the observed HTML link without length is catalog-usable. [Standards/finding](GUTENBERG.md).
-
-Internet Archive is selected initially. **Project Gutenberg (experimental)** is
-catalog-only with metadata Library actions. `getPublication` resolves the observed
-self-link pattern; `loadResource` is explicitly unsupported and performs no I/O,
-even for old/forged TEXT refs. Saved entries remain when opening is unavailable.
-No byte cache reuse/History/progress is created by catalog-only actions.
+Identity is `PublicationId(SourceId("gutenberg"), <ebook number>)`, the same as in the
+earlier preview. A book is acquired only if its record states `Public domain in the
+USA.`, which says nothing about other countries. Addresses are built from validated
+parts, redirects are not followed and there are no retries, mirrors, XML feed or
+plain text addresses made by hand.
 
 ## OAPEN alternate access and first acquisition source
 
@@ -80,8 +66,7 @@ unusable. No OapenSource or challenge bypass. See [OAPEN](OAPEN.md).
 InternetArchiveSource is the second concrete PublicationSource and first actual
 resource-acquisition experiment. It uses official advanced search/item JSON APIs
 and documented individual download permalinks, supporting only public CC0 text
-items with validated TEXT/PDF files. Desktop/Android default to Internet Archive TEXT reading, with an explicitly
-selected experimental Gutenberg catalog as the other source.
+items with validated TEXT/PDF files. It was the first source with reading on both platforms.
 The source-neutral TextReader requires full strict UTF-8 with known size ≤16 MiB;
 PDF/EPUB are not opened. Archive's existing opt-in prefix demo still reads at most
 512 bytes; its new full-text check uses the same session/controller as the UI.
@@ -113,14 +98,14 @@ three-chapter EPUB content: explicitly enabled developer Android/desktop routes.
 same PublicationSource/ResourceLoader boundary and normal saved-ID re-resolution,
 without network, imported files or changing production-source policies. It is not
 a public catalog or plugin system. Archive EPUB acquisition remains unverified and
-disabled; Gutenberg remains catalog-only. [Exact route and evidence](EPUB_READER.md).
+disabled. [Exact route and evidence](EPUB_READER.md).
 
 ## Unified discovery — PR #29
 
 The current Search/Home presentation reuses these same clients through bounded
 application catalog adapters. Optional metadata, exact Archive subject browsing,
 local personalization and advertised Gutenberg JPEG thumbnails add no publication
-acquisition authority. Gutenberg remains experimental/catalog-only. The earlier
+acquisition authority. The earlier
 explicit-search-only/no-images UI description is superseded by optional Home
 discovery and the strictly bounded thumbnail contract documented in
 [DISCOVERY.md](DISCOVERY.md), including the actual capability matrix and privacy limits.
