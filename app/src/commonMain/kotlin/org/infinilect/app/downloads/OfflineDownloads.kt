@@ -38,7 +38,10 @@ internal fun TechnicalDiagnostics?.downloadFailure(error: DownloadException, sta
 }
 internal enum class DownloadCapability { AUTHORIZED_SOURCE, IMPORTED, UNSUPPORTED }
 /** [size] is exact and checked against the transfer. [estimatedSize] is only a published approximation, for display and free space. */
-internal data class DownloadOffer(val publication: Publication,val resource: PublicationResource,val size: Long?,val estimatedSize: Long?=null)
+internal data class DownloadOffer(val publication: Publication,val resource: PublicationResource,val size: Long?,val estimatedSize: Long?) {
+    // Not a default value: the profile upgrade test also runs its fixtures on the published v0.1.0 classes.
+    constructor(publication: Publication,resource: PublicationResource,size: Long?): this(publication,resource,size,null)
+}
 /** Explicit opt-in per adapter; discovery metadata alone is never an acquisition grant. */
 internal interface OfflineDownloadProvider {
     val downloadSourceId: SourceId
