@@ -88,8 +88,10 @@ class GutenbergOfflineTest {
         )
         for ((name, file) in wrong) run(service(file)) { owner ->
             val store = owner.store(); store.load()
-            assertEquals(DownloadFailure.INVALID, assertFailsWith<DownloadException>(name) { store.fetch() }.failure, name)
-            assertEquals(DownloadStatus.ERROR, store.settle(WORK, DownloadStatus.ERROR, DownloadFailure.INVALID)?.status)
+            // A notice that reserves rights is not a damaged file, and is not reported as one.
+            val reason = if ("notice" in name) DownloadFailure.RIGHTS_UNVERIFIED else DownloadFailure.INVALID
+            assertEquals(reason, assertFailsWith<DownloadException>(name) { store.fetch() }.failure, name)
+            assertEquals(DownloadStatus.ERROR, store.settle(WORK, DownloadStatus.ERROR, reason)?.status)
             assertNull(store.acquire(WORK)); assertTrue(owner.kept.isEmpty(), name)
             assertFailsWith<EpubException>(name) { owner.epub.prepare(assertNotNull(owner.source.getPublication(WORK)), EPUB_RESOURCE, DirectResourceLoader(owner.source)).close() }
         }

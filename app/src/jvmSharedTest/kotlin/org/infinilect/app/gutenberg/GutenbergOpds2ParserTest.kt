@@ -155,6 +155,11 @@ class GutenbergOpds2ParserTest {
         val work = work(book(metadata = "\"title\":\"A\",\"description\":\"First &amp; <b>last</b>.\",\"subject\":[{\"name\":\"Gothic Fiction\",\"scheme\":\"https://www.gutenberg.org/ebooks/bookshelf/\",\"code\":\"39\"},\"Plain\",{\"name\":\"Gothic Fiction\"},{\"code\":\"1\"}]"))
         assertEquals("First & last .", work.entry.description); assertEquals(listOf("Gothic Fiction", "Plain"), work.entry.subjects)
     }
+    @Test fun aVeryLongDescriptionIsShortenedAndNeverHidesTheBook() {
+        val work = work(book(metadata = "\"title\":\"A\",\"description\":\"${"Words ".repeat(8_000)}\""))
+        assertEquals("A", work.entry.publication.title); assertTrue(assertNotNull(work.entry.description).length in 4_000..4_096)
+        assertEquals("Project Gutenberg #84", work(book(title = "x".repeat(40_000))).entry.publication.title)
+    }
     @Test fun aDetailForAnotherWorkIsRejected() {
         rejected { work(book("11")) }
         rejected { work("{\"metadata\":{\"title\":\"404 Not Found\",\"description\":\"No ebook by that number.\"},\"links\":[]}") }
@@ -170,7 +175,7 @@ class GutenbergOpds2ParserTest {
         for (alias in listOf("title", "t\\u0069tle")) rejected { work(book().replace("\"title\":\"A", "\"$alias\":\"Fake\",\"title\":\"A")) }
     }
     @Test fun documentsStayWithinFixedBounds() {
-        for (document in listOf("[".repeat(33) + "0" + "]".repeat(33), book(title = "x".repeat(16_385)), "{\"a\":[${List(1_025) { "0" }.joinToString()}]}",
+        for (document in listOf("[".repeat(33) + "0" + "]".repeat(33), book(title = "x".repeat(65_536)), "{\"a\":[${List(1_025) { "0" }.joinToString()}]}",
             "x".repeat(MAX_FEED_BYTES + 1), "{\"a\":[${List(101) { "[${List(200) { "0" }.joinToString()}]" }.joinToString()}]}")) rejected { GutenbergOpds2Parser.root(bytes(document)) }
     }
     @Test fun cancellationStopsReading() {

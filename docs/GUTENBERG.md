@@ -82,8 +82,8 @@ The test server used until now behaves differently in several of these points.
   permanent identity of a work.
 - `author` can be one object, a list or missing. `language` is a single code even
   when a book has several, and the service writes `en` when it has none
-  **(source)**. Eight of the 127 works seen had line breaks in the title.
-- Every work has exactly one open access link. 126 of the 127 pointed to an EPUB
+  **(source)**. Eight of the 128 works seen had line breaks in the title.
+- Every work has exactly one open access link. 127 of the 128 pointed to an EPUB
   and one to a web page. None offered plain text.
 - The published `length` is close to the size of the file but not equal to it:
   440,208 against 440,216 real bytes for book 84. Sizes went from 69 KB to

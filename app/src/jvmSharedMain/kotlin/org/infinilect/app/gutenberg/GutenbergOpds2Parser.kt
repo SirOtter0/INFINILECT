@@ -9,6 +9,7 @@ import org.infinilect.app.discovery.*
 import org.infinilect.core.*
 
 internal const val MAX_FEED_BYTES = 1024 * 1024
+private const val MAX_TEXT = 65_536
 /** What the EPUB reader accepts; a larger file is announced as such instead of being transferred. */
 internal const val GUTENBERG_EPUB_BYTES = 32L * 1024 * 1024
 private const val OPEN_ACCESS = "http://opds-spec.org/acquisition/open-access"
@@ -47,7 +48,7 @@ internal object GutenbergOpds2Parser {
                     val begin = i++; var escaped = false
                     while (i < text.length) {
                         if (i % 1024 == 0) cancelled()
-                        if (i - begin > 65_536) invalid()
+                        if (i - begin > MAX_TEXT) invalid()
                         val char = text[i]
                         if (!escaped && char == '"') break
                         escaped = !escaped && char == '\\'
@@ -78,7 +79,7 @@ internal object GutenbergOpds2Parser {
                 is JsonObject -> { if (element.size > 64) invalid(); element.values.forEach(::bound) }
                 // The largest published classification has 628 entries.
                 is JsonArray -> { if (element.size > 1024) invalid(); element.forEach(::bound) }
-                is JsonPrimitive -> if (element.content.length > 16_384) invalid()
+                is JsonPrimitive -> if (element.content.length > MAX_TEXT) invalid()
             }
         }
         bound(root); cancelled(); return root
@@ -154,7 +155,7 @@ internal object GutenbergOpds2Parser {
         val covers = root["images"].objects().filter { it["type"].text() == "image/jpeg" }.map { it.address() }
         val publication = Publication(PublicationId(GUTENBERG_ID, number), metadata["title"].line(2048) ?: "Project Gutenberg #$number", PublicationType.BOOK,
             names("author", 512).take(64), languages = metadata["language"].items().mapNotNull { it.line(64) }.distinct().take(32), sourceUrl = GutenbergUrls.canonical(number))
-        return GutenbergWork(DiscoveryEntry(publication, names("subject", 256).take(16), metadata["description"].text()?.let(::catalogPlainText),
+        return GutenbergWork(DiscoveryEntry(publication, names("subject", 256).take(16), metadata["description"].text(MAX_TEXT)?.let(::catalogPlainText),
             listOf("medium", "small").map { GutenbergUrls.cover(number, it) }.firstOrNull { it in covers }, when (state) {
                 CatalogEpubState.WEB_ONLY -> CatalogReadability.WEB_ONLY
                 CatalogEpubState.TOO_LARGE -> CatalogReadability.UNAVAILABLE

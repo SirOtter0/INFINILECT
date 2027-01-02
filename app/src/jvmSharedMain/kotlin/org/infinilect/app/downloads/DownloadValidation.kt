@@ -4,6 +4,8 @@ package org.infinilect.app.downloads
 
 import kotlinx.coroutines.*
 import org.infinilect.core.*
+import org.infinilect.app.discovery.CatalogErrorKind
+import org.infinilect.app.discovery.CatalogSourceException
 import org.infinilect.app.reader.*
 import org.infinilect.app.reader.page.PagePreparer
 import org.infinilect.app.reader.pdf.PdfPreparer
@@ -23,7 +25,10 @@ internal fun downloadValidator(text: TextPreparer,epub: EpubPreparer,pages: Page
             val doc=text.prepare(publication,resource,loader,Dispatchers.IO)
             try {for(i in 0 until doc.windowCount) {currentCoroutineContext().ensureActive();if(doc.window(i).text.any {(it.code in 0..31 && it !in "\t\n\r\u000c") || it.code in 127..159}) reject()}} finally {doc.close()}
         }
-        PublicationFormat.EPUB -> {if(!zip) reject();epub.prepare(publication,resource,loader).close()}
+        PublicationFormat.EPUB -> {if(!zip) reject();try {epub.prepare(publication,resource,loader).close()} catch(e: EpubException) {
+            // A sound file whose own notice does not allow its use is not a damaged one.
+            throw if((e.cause as? CatalogSourceException)?.kind==CatalogErrorKind.NOT_AUTHORIZED) DownloadException(DownloadFailure.RIGHTS_UNVERIFIED) else e
+        }}
         PublicationFormat.CBZ -> {if(!zip) reject();pages.prepare(publication,loader).close()}
         PublicationFormat.PDF -> {if(!isPdf) reject();pdf.prepare(publication,resource,loader).close()}
         else -> reject()
